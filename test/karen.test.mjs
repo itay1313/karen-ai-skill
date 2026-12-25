@@ -1,0 +1,98 @@
+// Every rule gets a page that breaks it and a page that is close but fine.
+// The second half matters more: a false note is worse than a missed one.
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const CLI = new URL('../skills/karen/scripts/karen.mjs', import.meta.url).pathname;
+const dir = mkdtempSync(join(tmpdir(), 'karen-test-'));
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+let n = 0;
+const run = (args) => new Promise((ok) => execFile('node', [CLI, ...args], { maxBuffer: 1e8 }, (e, stdout, stderr) => ok({ code: e ? e.code : 0, stdout, stderr })));
+async function look(body, { css = '', width = '1200', attr = 'lang="en"', extra = [] } = {}) {
+  const id = ++n, file = join(dir, `p${id}.html`), out = join(dir, `o${id}`);
+  writeFileSync(file, `<!doctype html><html ${attr}><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>t</title><style>*{box-sizing:border-box;margin:0}body{font:16px/1.6 Arial,sans-serif;padding:40px;color:#222}${css}</style><body>${body}</body></html>`);
+  const r = await run([file, '--all', '--wait', '0', '--width', width, '--out', out, ...extra]);
+  assert.notEqual(r.code, 2, r.stderr);
+  return JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'));
+}
+const rules = (r) => r.notes.map((q) => q.rule);
+const P = '<p>Lessons move with the water, and students hear about it first.</p>';
+
+const CASES = [
+  ['too-close', '<span style="background:#dde;padding:4px 1px;display:inline-block">Fresh bread</span>', '<span style="background:#dde;padding:6px 12px;display:inline-block">Fresh bread</span>'],
+  ['too-close', '<h2>Today <span style="background:#dde;padding:4px 1px">new</span></h2>', '<h2>Today <span style="background:#dde;padding:4px 12px">new</span></h2>'],
+  ['off-centre', '<a style="display:inline-block;background:#234;color:#fff;padding:18px 24px 8px">Order now</a>', '<a style="display:inline-block;background:#234;color:#fff;padding:12px 24px">Order now</a>'],
+  ['off-centre', '<a style="display:inline-block;background:#234;color:#fff;padding:12px 34px 12px 20px">Order now</a>', '<a style="display:inline-flex;height:48px;align-items:center;background:#234;color:#fff;padding:0 24px">Order now</a>'],
+  ['escaped-text', '<div style="width:120px;background:#dde;padding:12px;white-space:nowrap">A long line that does not wrap</div>', '<div style="width:120px;background:#dde;padding:12px">A long line that does wrap</div>'],
+  ['stuck-to-picture', '<figure><canvas width="200" height="100" style="background:#888;display:block"></canvas><figcaption style="line-height:1">The oven</figcaption></figure>', '<figure><canvas width="200" height="100" style="background:#888;display:block"></canvas><figcaption style="margin-top:12px">The oven</figcaption></figure>'],
+  ['uneven-gaps', '<ul style="list-style:none;padding:0"><li style="margin-bottom:20px">One<li style="margin-bottom:20px">Two<li style="margin-bottom:26px">Three<li>Four</ul>', '<ul style="list-style:none;padding:0;display:grid;gap:20px"><li>One<li>Two<li>Three<li>Four</ul>'],
+  ['almost-same-size', '<div style="display:flex;gap:20px;align-items:start">' + [120, 120, 126].map((h) => `<div class="c" style="height:${h}px;width:200px;border:1px solid #999;padding:20px">Card</div>`).join('') + '</div>', '<div style="display:flex;gap:20px">' + [1, 2, 3].map(() => `<div class="c" style="height:120px;width:200px;border:1px solid #999;padding:20px">Card</div>`).join('') + '</div>'],
+  ['almost-aligned', `<div>${P}<p style="margin-left:3px">Three pixels in.</p>${P}${P}</div>`, `<div>${P}<p style="margin-left:32px">Indented on purpose.</p>${P}${P}</div>`],
+  ['uneven-air', '<section style="background:#eef;padding:80px 40px 50px"><h2>Week</h2>' + P + P + '</section>', '<section style="background:#eef;padding:60px 40px"><h2>Week</h2>' + P + P + '</section>'],
+  ['head-gap', [12, 12, 18].map((g) => `<div class="b" style="margin-bottom:60px"><h2 style="margin-bottom:${g}px">Title</h2>${P}</div>`).join(''), [12, 12, 12].map((g, i) => `<div class="b" style="margin-bottom:60px"><h2 style="margin-bottom:${g}px">${['Title', 'Typography', 'Air'][i]}</h2>${P}</div>`).join('')],
+  ['wrong-family', `${P}<h3 style="margin:8px 0 30px">Deposits</h3>${P}`, `${P}<h3 style="margin:40px 0 8px">Deposits</h3>${P}`],
+  ['overlap', `<div style="position:relative"><p>Lessons move with the water</p><p style="position:absolute;top:6px">Deposits land first</p></div>`, `<div>${P}${P}</div>`],
+  ['contrast', '<p style="color:#aaa">Hard to read</p>', '<p style="color:#666">Easy to read</p>'],
+  ['nested-corners', '<div style="border-radius:16px;padding:8px;background:#dde;width:300px"><div style="border-radius:16px;background:#fff;padding:30px">In</div></div>', '<div style="border-radius:16px;padding:8px;background:#dde;width:300px"><div style="border-radius:8px;background:#fff;padding:30px">In</div></div>'],
+  ['sideways-scroll', '<div style="width:1400px;height:20px;background:#ccc"></div><p>Hi</p>', '<div style="overflow:auto"><div style="width:1400px;height:20px;background:#ccc"></div></div><p>Hi</p>'],
+  ['cut-text', `<div style="height:36px;overflow:hidden;width:200px">${P}</div>`, `<div style="overflow:hidden;width:200px">${P}</div>`],
+  ['lonely-word', '<h2 style="white-space:pre-line">Lessons move with the\ntide</h2>', '<h2 style="white-space:pre-line">Lessons move\nwith the tide</h2>'],
+  ['full-stops', '<ul><li>It moves with the water.<li>It lands before the lesson<li>It reaches all the parents.</ul>', '<ul><li>It moves with the water.<li>It lands before the lesson.<li>It reaches all the parents.</ul>'],
+  ['twin-sizes', '<p style="font-size:15px">One</p><p>Two</p>', '<p style="font-size:13px">One</p><p>Two</p>'],
+  ['twin-colours', '<p style="color:#444">One</p><p style="color:#474747">Two</p>', '<p style="color:#222">One</p><p style="color:#666">Two</p>'],
+  ['gradient-text', '<h1 style="background:linear-gradient(red,blue);-webkit-background-clip:text;color:transparent">Hi</h1>', '<h1>Hi</h1>'],
+  ['violet-gradient', '<div style="background:linear-gradient(90deg,#6d28d9,#a855f7);height:80px"></div><p>Hi</p>', '<div style="background:linear-gradient(90deg,#14532d,#1e6b3d);height:80px"></div><p>Hi</p>'],
+  ['emoji-icons', '<div>🚀</div><p>Fast</p><div>🔒</div><p>Safe</p>', '<p>We bake 🍞 every day</p><p>Come 🙂 early</p>'],
+];
+
+describe('each rule', { concurrency: 4 }, () => {
+  CASES.forEach(([rule, bad, good], i) => {
+    test(`${rule} (${i + 1})`, async () => {
+      const [b, g] = await Promise.all([look(bad), look(good)]);
+      assert.ok(rules(b).includes(rule), `missed it, saw: ${rules(b)}`);
+      assert.ok(!rules(g).includes(rule), `false alarm: ${g.notes.find((q) => q.rule === rule)?.fact}`);
+    });
+  });
+});
+
+describe('the rest of her', { concurrency: 4 }, () => {
+  test('Hebrew is measured by its own letters, and from the right', async () => {
+    const line = '<p>לחם מחמצת שנאפה הבוקר</p>';
+    const r = await look(`<div>${line}<p style="margin-right:4px">חלה לשבת</p>${line}${line}</div><a style="display:inline-block;background:#234;color:#fff;padding:18px 24px 6px">להזמנה</a>`, { attr: 'lang="he" dir="rtl"' });
+    assert.ok(rules(r).includes('almost-aligned'));
+    assert.ok(rules(r).includes('off-centre'));
+  });
+  test('a clean page gets a compliment and no notes', async () => {
+    const r = await look(`<h1>Bread, daily</h1><p style="margin-top:16px">Baked at four, gone by noon.</p>`, { width: '1200,390' });
+    assert.deepEqual(r.notes, []);
+    assert.match(r.verdict, /really beautiful/);
+  });
+  test('data-karen-ignore keeps her away', async () => {
+    assert.deepEqual((await look('<p>Fine</p><p data-karen-ignore style="color:#ccc">Faint on purpose</p>')).notes, []);
+  });
+  test('--since says what was fixed', async () => {
+    const first = await look('<p style="color:#bbb">Hard to read</p>');
+    const file = join(dir, 'before.json');
+    writeFileSync(file, JSON.stringify(first));
+    const second = await look('<p style="color:#444">Hard to read</p>', { extra: ['--since', file] });
+    assert.equal(second.since.fixed.length, 1);
+    assert.equal(second.since.still.length, 0);
+  });
+  test('--strict fails on something broken, and bad input exits 2', async () => {
+    const file = join(dir, 's.html');
+    writeFileSync(file, '<!doctype html><title>t</title><p style="color:#ddd">Lorem ipsum</p>');
+    const [a, b] = await Promise.all([run([file, '--strict', '--out', join(dir, 's')]), run(['not a page'])]);
+    assert.equal(a.code, 1);
+    assert.equal(b.code, 2);
+  });
+  test('six notes unless asked for more', async () => {
+    const out = join(dir, 'six');
+    await run([new URL('../examples/almost.html', import.meta.url).pathname, '--out', out]);
+    assert.equal(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).notes.length, 6);
+  });
+});

@@ -1,0 +1,8 @@
+{
+  "name": "karen-qa",
+  "description": "Karen, a pedantic visual QA skill for web pages.",
+  "owner": { "name": "Itay Haephrati", "url": "https://github.com/itay1313" },
+  "plugins": [
+    { "name": "karen", "source": "./", "description": "Pedantic visual QA. Karen measures your page in a real browser and gives you six notes." }
+  ]
+}

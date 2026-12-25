@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidewell</title>
+<!-- A page that looks finished. Karen disagrees. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 16px/1.6 "Helvetica Neue", Arial, sans-serif; color: #1f2430; background: #fff; }
+  header, section { padding: 0 64px; }
+  header { display: flex; justify-content: space-between; align-items: center; height: 76px; }
+  nav { display: flex; gap: 28px; }
+  nav a { color: inherit; text-decoration: none; }
+  nav a:last-child { margin-left: 5px; }
+  .hero { padding-top: 88px; padding-bottom: 96px; }
+  h1 { font-size: 56px; line-height: 1.05; max-width: 700px; letter-spacing: -1px; }
+  .grad { background: linear-gradient(90deg, #6d28d9, #a855f7); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .lead { font-size: 19px; color: #9aa0ab; max-width: 520px; margin-top: 20px; }
+  .btn { display: inline-block; margin-top: 28px; background: #4338ca; color: #fff; border-radius: 10px; padding: 16px 26px 9px 26px; text-decoration: none; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; padding-bottom: 80px; align-items: start; }
+  .card { border: 1px solid #e3e6ec; border-radius: 16px; padding: 24px; }
+  .card h3 { font-size: 20px; margin: 12px 0 8px; }
+  .card:nth-child(2) { padding-bottom: 31px; }
+  .tag { display: inline-block; background: #eef0ff; color: #4338ca; font-size: 13px; padding: 2px 3px; border-radius: 6px; }
+  .icon { font-size: 28px; }
+  .band { background: #f4f5f8; padding-top: 72px; padding-bottom: 54px; }
+  .band h2 { font-size: 36px; margin-bottom: 20px; }
+  .band p { font-size: 17px; max-width: 620px; }
+  .band .off { margin-left: 3px; }
+  .steps { list-style: none; padding: 0; margin-top: 32px; max-width: 620px; }
+  .steps li { background: #fff; padding: 16px 20px; margin-bottom: 12px; border-radius: 8px; }
+  .steps li:nth-child(3) { margin-bottom: 17px; }
+</style>
+<header><b>Tidewell</b><nav><a href="#">Product</a><a href="#">Pricing</a><a href="#">Journal</a><a href="#">Sign in</a></nav></header>
+<section class="hero">
+  <h1>Bookings that run <span class="grad">themselves</span> while you teach the class</h1>
+  <p class="lead">Tidewell fills your surf school's calendar, takes the deposits and tells everyone when the wind changes.</p>
+  <a class="btn" href="#">Start for free</a>
+</section>
+<section class="cards">
+  <div class="card"><div class="icon">🌊</div><h3>Tide-aware calendar</h3><p>Lessons move with the water, and students hear about it first.</p></div>
+  <div class="card"><div class="icon">💳</div><h3>Deposits</h3><p>Money lands before the wetsuit is wet</p></div>
+  <div class="card"><div class="icon">📣</div><h3>One message</h3><p>Write once. It reaches the group, the coach and the parents.</p><span class="tag">New</span></div>
+</section>
+<section class="band">
+  <h2>How a week looks</h2>
+  <p>On Sunday you open the week. By Monday it is half full.</p>
+  <p class="off">You never open a spreadsheet again.</p>
+  <ul class="steps"><li>Open the week</li><li>Share one link</li><li>Check the wind</li><li>Teach</li></ul>
+</section>
+</html>

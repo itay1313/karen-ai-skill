@@ -1,0 +1,12 @@
+{
+  "name": "karen-qa",
+  "version": "0.1.0",
+  "description": "Pedantic visual QA for web pages. She measured.",
+  "type": "module",
+  "bin": { "karen": "skills/karen/scripts/karen.mjs" },
+  "files": ["skills", ".claude-plugin"],
+  "scripts": { "test": "node --test --test-concurrency=4 test/*.test.mjs" },
+  "engines": { "node": ">=22" },
+  "repository": "github:itay1313/karen-qa",
+  "license": "MIT"
+}

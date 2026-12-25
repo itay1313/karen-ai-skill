@@ -1,0 +1,54 @@
+// The page Karen hands you. One file, nothing loaded from outside.
+import { readFileSync } from 'node:fs';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const img = (file, type) => `data:image/${type};base64,${readFileSync(file).toString('base64')}`;
+
+export function html(r) {
+  const notes = r.notes.map((n) => `
+    <li class="note">
+      <div class="words">
+        <h2><span class="n">${n.n}</span><span>${esc(n.says)}</span></h2>
+        <p dir="auto">${esc(n.fact)}</p>
+        <p class="fix">${esc(n.fix)}</p>
+        <p class="at"><code>${esc(n.where[0]?.selector)}</code></p>
+        <p class="at">${esc(n.weight)}, ${n.count > 1 ? `${n.count} places, ` : ''}${n.measuredAt}px window</p>
+      </div>
+      ${n.crop ? `<img src="${img(n.crop, 'jpeg')}" alt="Note ${n.n} marked on the page">` : ''}
+    </li>`).join('');
+  return `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karen's notes on ${esc(r.title || r.page)}</title>
+<style>
+  :root { --ink: #1d1b19; --soft: #625c55; --paper: #fbfaf7; --line: #dcd7ce; --pen: #c81e1a; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 400 17px/1.55 ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 72px 24px; }
+  h1 { font: 500 clamp(32px, 5vw, 52px)/1.12 ui-serif, Georgia, "Times New Roman", serif; max-width: 20ch; text-wrap: balance; }
+  .page { color: var(--soft); margin-bottom: 20px; overflow-wrap: anywhere; }
+  .since { margin-top: 24px; }
+  ol { list-style: none; padding: 0; margin-top: 64px; }
+  .note { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; padding: 40px 0; border-top: 1px solid var(--line); align-items: start; }
+  h2 { display: flex; gap: 12px; font: 500 24px/1.3 ui-serif, Georgia, "Times New Roman", serif; margin-bottom: 16px; text-wrap: balance; }
+  .n { color: var(--pen); }
+  .fix { margin-top: 8px; font-weight: 600; }
+  .at { margin-top: 16px; color: var(--soft); overflow-wrap: anywhere; }
+  .at + .at { margin-top: 4px; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+  img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+  footer { padding-top: 40px; border-top: 1px solid var(--line); color: var(--soft); }
+  @media (max-width: 760px) { main { padding: 48px 20px; } .note { grid-template-columns: minmax(0, 1fr); gap: 24px; } ol { margin-top: 40px; } }
+</style>
+<main>
+  <p class="page">${esc(r.page)}</p>
+  <h1>${esc(r.verdict)}</h1>
+  ${r.since ? `<p class="since">Since last time: ${r.since.fixed.length} fixed, ${r.since.still.length} not. I noticed.</p>` : ''}
+  <ol>${notes}
+  </ol>
+  <footer>${r.rest.length ? `I have ${r.rest.length} more. I'm being nice.` : 'That is everything. I looked twice.'}</footer>
+</main>
+</html>
+`;
+}
