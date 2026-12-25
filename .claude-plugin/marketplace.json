@@ -1,5 +1,5 @@
 {
-  "name": "karen-qa",
+  "name": "karen-ai-skill",
   "description": "Karen, a pedantic visual QA skill for web pages.",
   "owner": { "name": "Itay Haephrati", "url": "https://github.com/itay1313" },
   "plugins": [

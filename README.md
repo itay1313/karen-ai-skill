@@ -31,8 +31,8 @@ She will. When the mistakes run out she moves on to ideas, and says that they ar
 In Claude Code:
 
 ```
-/plugin marketplace add itay1313/karen-qa
-/plugin install karen@karen-qa
+/plugin marketplace add itay1313/karen-ai-skill
+/plugin install karen@karen-ai-skill
 ```
 
 Then:
@@ -97,8 +97,8 @@ Last time: 4 fixed, 2 not (3, 5). I noticed.
 The tape works on its own, also in CI:
 
 ```bash
-git clone https://github.com/itay1313/karen-qa
-node karen-qa/skills/karen/scripts/karen.mjs http://localhost:3000 --strict
+git clone https://github.com/itay1313/karen-ai-skill
+node karen-ai-skill/skills/karen/scripts/karen.mjs http://localhost:3000 --strict
 ```
 
 `--strict` exits with 1 while something is broken. You get a `report.html` with every note marked in red pen, ready to send to whoever made the page. That may be you.

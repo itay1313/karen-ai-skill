@@ -1,5 +1,5 @@
 {
-  "name": "karen-qa",
+  "name": "karen-ai-skill",
   "version": "0.1.0",
   "description": "Pedantic visual QA for web pages. She measured.",
   "type": "module",
@@ -7,6 +7,6 @@
   "files": ["skills", ".claude-plugin"],
   "scripts": { "test": "node --test --test-concurrency=4 test/*.test.mjs" },
   "engines": { "node": ">=22" },
-  "repository": "github:itay1313/karen-qa",
+  "repository": "github:itay1313/karen-ai-skill",
   "license": "MIT"
 }
