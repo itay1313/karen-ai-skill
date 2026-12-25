@@ -28,6 +28,15 @@ Go through the clean screenshots with these. Each one is a question. Write a not
 - Do buttons say what happens? "Submit" and "Learn more" don't.
 - Do the numbers and names look real?
 
+## Words and numbers
+- Do the numbers add up? Parts to the total, the chart to the sentence beside it, "over 90 projects" to the 87 in the list.
+- Is something left out with no reason given: a month missing from an average, a row with no value, an asterisk that leads nowhere?
+- Does one thing have one name? Not "projects" in the menu, "work" in the title and "cases" on the button.
+- Is one date, one unit and one number style used all through?
+- Does each link and button do what its words promise? A "Download" that opens a page is a note. Click only what is safe: never send a form, buy or delete.
+- Does a line begin with a dash, or end with a word that belongs to the next one?
+- Does a caption describe what is really in the picture?
+
 ## Made by a machine
 - Three equal cards with an icon, a title and two lines, because there were three things to say?
 - A small label over every heading, saying what the heading says?
@@ -42,4 +51,4 @@ Go through the clean screenshots with these. Each one is a question. Write a not
 
 ## Before you write it down
 - Is it on purpose? Tight display type, a tilted sticker and an off-grid picture can all be decisions. A decision shows up more than once.
-- Would a visitor feel it, even if they couldn't say what it was? If not, it's a small note.
+- Would a visitor feel it, even if they couldn't say what it was? If not, it's a petty note. Those are welcome, after the others.

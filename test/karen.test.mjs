@@ -31,6 +31,7 @@ const CASES = [
   ['escaped-text', '<div style="width:120px;background:#dde;padding:12px;white-space:nowrap">A long line that does not wrap</div>', '<div style="width:120px;background:#dde;padding:12px">A long line that does wrap</div>'],
   ['stuck-to-picture', '<figure><canvas width="200" height="100" style="background:#888;display:block"></canvas><figcaption style="line-height:1">The oven</figcaption></figure>', '<figure><canvas width="200" height="100" style="background:#888;display:block"></canvas><figcaption style="margin-top:12px">The oven</figcaption></figure>'],
   ['uneven-gaps', '<ul style="list-style:none;padding:0"><li style="margin-bottom:20px">One<li style="margin-bottom:20px">Two<li style="margin-bottom:26px">Three<li>Four</ul>', '<ul style="list-style:none;padding:0;display:grid;gap:20px"><li>One<li>Two<li>Three<li>Four</ul>'],
+  ['uneven-gaps', '<nav style="display:flex"><a class="l" style="margin-right:18px">One</a><a class="l" style="margin-right:18px">Two</a><a class="l" style="margin-right:25px">Three</a><a class="l">Four</a></nav>', '<nav style="display:flex;gap:18px"><a class="l">One</a><a class="l">Two</a><a class="l on">Three</a><a class="l">Four</a><a class="l">Five</a></nav>'],
   ['almost-same-size', '<div style="display:flex;gap:20px;align-items:start">' + [120, 120, 126].map((h) => `<div class="c" style="height:${h}px;width:200px;border:1px solid #999;padding:20px">Card</div>`).join('') + '</div>', '<div style="display:flex;gap:20px">' + [1, 2, 3].map(() => `<div class="c" style="height:120px;width:200px;border:1px solid #999;padding:20px">Card</div>`).join('') + '</div>'],
   ['almost-aligned', `<div>${P}<p style="margin-left:3px">Three pixels in.</p>${P}${P}</div>`, `<div>${P}<p style="margin-left:32px">Indented on purpose.</p>${P}${P}</div>`],
   ['uneven-air', '<section style="background:#eef;padding:80px 40px 50px"><h2>Week</h2>' + P + P + '</section>', '<section style="background:#eef;padding:60px 40px"><h2>Week</h2>' + P + P + '</section>'],
@@ -48,6 +49,11 @@ const CASES = [
   ['gradient-text', '<h1 style="background:linear-gradient(red,blue);-webkit-background-clip:text;color:transparent">Hi</h1>', '<h1>Hi</h1>'],
   ['violet-gradient', '<div style="background:linear-gradient(90deg,#6d28d9,#a855f7);height:80px"></div><p>Hi</p>', '<div style="background:linear-gradient(90deg,#14532d,#1e6b3d);height:80px"></div><p>Hi</p>'],
   ['emoji-icons', '<div>🚀</div><p>Fast</p><div>🔒</div><p>Safe</p>', '<p>We bake 🍞 every day</p><p>Come 🙂 early</p>'],
+  ['contrast-on-picture', '<div style="background:linear-gradient(90deg,#fff 0 50%,#111 50%);padding:40px;width:700px"><p style="color:#fff">White words that run over the white half and the dark half of it</p></div>', '<div style="background:linear-gradient(90deg,#222,#111);padding:40px;width:700px"><p style="color:#fff">White words that run over the grey half and the dark half of it</p></div>'],
+  ['dead-link', '<a href="#">Prices</a> <a href="#nope">Hours</a>', '<a href="#here">Prices</a> <a href="/x">Hours</a><p id="here">Here</p>'],
+  ['old-year', '<p>© 2019 Bakery</p>', `<p>© 2019 to ${new Date().getFullYear()} Bakery</p>`],
+  ['mixed-quotes', '<p>We don\'t close</p><p>We don\u2019t open</p>', '<p>We don\u2019t close</p><p>We don\u2019t open</p>'],
+  ['word-twice', '<p>Bread that is baked in the the morning</p>', '<p>Bread that is baked in the morning, the best</p>'],
 ];
 
 describe('each rule', { concurrency: 4 }, () => {
@@ -89,6 +95,36 @@ describe('the rest of her', { concurrency: 4 }, () => {
     const [a, b] = await Promise.all([run([file, '--strict', '--out', join(dir, 's')]), run(['not a page'])]);
     assert.equal(a.code, 1);
     assert.equal(b.code, 2);
+  });
+  test('screens of one app are compared, and links that sign out are left alone', async () => {
+    const page = (size) => `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>t</title><style>body{font:16px Arial;padding:40px;margin:0}h1{font-size:${size}px}</style><nav>${['a', 'b', 'c', 'logout'].map((q) => `<a href="${q}.html">${q}</a>`).join(' ')}</nav><h1>Bread</h1></html>`;
+    const app = mkdtempSync(join(tmpdir(), 'karen-app-'));
+    for (const [q, size] of [['a', 40], ['b', 40], ['c', 36], ['logout', 40]]) writeFileSync(join(app, `${q}.html`), page(size));
+    await run([join(app, 'a.html'), '--crawl', '6', '--all', '--width', '1200', '--out', join(app, 'out')]);
+    const r = JSON.parse(readFileSync(join(app, 'out', 'report.json'), 'utf8'));
+    rmSync(app, { recursive: true, force: true });
+    assert.equal(r.pages.length, 3);
+    assert.match(r.notes.find((q) => q.rule === 'pages-disagree').fact, /40px on 2 screens and 36px on c\.html/);
+  });
+  test('the keyboard: a hidden focus is a note, the browser\'s own ring is not', async () => {
+    const link = '<a href="/x" style="padding:12px">Prices</a>';
+    assert.ok(rules(await look(link, { css: 'a:focus{outline:none}' })).includes('no-focus'));
+    assert.ok(!rules(await look(link)).includes('no-focus'));
+  });
+  test('--click opens what is hidden', async () => {
+    const page = `<button onclick="d.hidden=false">Open</button><div id="d" hidden><p style="color:#ccc">Faint in here</p></div>`;
+    assert.ok(!rules(await look(page)).includes('contrast'));
+    assert.ok(rules(await look(page, { extra: ['--click', 'button'] })).includes('contrast'));
+  });
+  test('--render writes the report in another language, and escapes it', async () => {
+    const out = join(dir, 'words');
+    await run([new URL('../examples/almost.he.html', import.meta.url).pathname, '--width', '1200', '--out', out]);
+    const words = join(dir, 'words.json');
+    writeFileSync(words, JSON.stringify({ lang: 'he', verdict: 'וואו, יפה!', notes: [{ n: 1, says: 'זה לא באמצע <script>', fact: 'א', fix: 'ב' }], ideas: [{ says: 'רעיון', why: 'כי' }] }));
+    await run(['--render', words, '--out', out]);
+    const page = readFileSync(join(out, 'report.html'), 'utf8');
+    assert.match(page, /lang="he" dir="rtl"/);
+    assert.ok(page.includes('וואו, יפה!') && page.includes('רעיון') && !page.includes('<script>'));
   });
   test('six notes unless asked for more', async () => {
     const out = join(dir, 'six');

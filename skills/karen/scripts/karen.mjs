@@ -10,12 +10,17 @@ import { parseArgs } from 'node:util';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HELP = `
-karen <url or file> [options]
+karen <url or file> [more pages] [options]
 
   --out <dir>        where the report goes (default: .karen)
   --width <list>     window widths (default: 1440,390)
   --max <n>          notes in the list (default: 6, because of course it is)
   --all              every note she has
+  --crawl <n>        follow links on the same site, up to n pages (at most 12)
+  --click <css>      press this before looking: a menu, a tab, a dialog. Can be repeated
+  --cookie <n=v>     for a page behind a login. Can be repeated
+  --dark             ask the page for its dark colours
+  --render <file>    write report.html again with your own words and language
   --scope <css>      look at one part of the page
   --ignore <rules>   rules to leave out, comma separated
   --since <file>     an earlier report.json: says what was fixed and what wasn't
@@ -37,18 +42,35 @@ try {
       out: { type: 'string', default: '.karen' }, width: { type: 'string', default: '1440,390' },
       max: { type: 'string', default: '6' }, all: { type: 'boolean' }, scope: { type: 'string' },
       ignore: { type: 'string', default: '' }, since: { type: 'string' }, wait: { type: 'string', default: '400' },
-      json: { type: 'boolean' }, strict: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      crawl: { type: 'string' }, click: { type: 'string', multiple: true }, cookie: { type: 'string', multiple: true },
+      dark: { type: 'boolean' }, render: { type: 'string' }, json: { type: 'boolean' }, strict: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
 } catch (e) { fail(e.message); }
 const { values: opt, positionals } = args;
+if (opt.render) {
+  // No browser: the last report, in the words Claude chose.
+  try {
+    const report = JSON.parse(readFileSync(join(opt.out, 'report.json'), 'utf8')), words = JSON.parse(readFileSync(opt.render, 'utf8'));
+    const { html } = await import('./report.mjs');
+    writeFileSync(join(opt.out, 'report.html'), html(report, words));
+    console.log(join(opt.out, 'report.html'));
+    process.exit(0);
+  } catch (e) { fail(`Can't write the report: ${e.message}`); }
+}
 if (opt.help || !positionals.length) { console.log(HELP); process.exit(opt.help ? 0 : 2); }
 if (typeof WebSocket === 'undefined') fail(`Node 22 or later, please. This is ${process.version}.`);
 
-const target = /^(https?|file):\/\//.test(positionals[0]) ? positionals[0]
-  : existsSync(positionals[0]) ? pathToFileURL(resolve(positionals[0])).href
-    : /^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?(\/|$)/.test(positionals[0]) ? `${/^(localhost|127\.)/.test(positionals[0]) ? 'http' : 'https'}://${positionals[0]}`
-      : fail(`${positionals[0]} is not a page and not a file.`);
+const address = (p) => (/^(https?|file):\/\//.test(p) ? p
+  : existsSync(p) ? pathToFileURL(resolve(p)).href
+    : /^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?(\/|$)/.test(p) ? `${/^(localhost|127\.)/.test(p) ? 'http' : 'https'}://${p}`
+      : fail(`${p} is not a page and not a file.`));
+const targets = [...new Set(positionals.map(address))];
+const crawl = opt.crawl === undefined ? 0 : Number(opt.crawl);
+if (!(crawl >= 0)) fail('--crawl wants a number.');
+if (targets.length > 12) fail('Twelve pages at a time. Even I get tired.');
+const cookies = (opt.cookie || []).map((c) => ({ name: c.slice(0, c.indexOf('=')), value: c.slice(c.indexOf('=') + 1) }));
+if (cookies.some((c) => !c.name)) fail('--cookie wants name=value.');
 const widths = opt.width.split(',').map(Number).filter((n) => n >= 240 && n <= 4000);
 if (!widths.length) fail('--width wants numbers between 240 and 4000.');
 const max = Number(opt.max);
@@ -123,7 +145,7 @@ async function openBrowser() {
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-async function openPage(browser, width) {
+async function openPage(browser, width, target) {
   const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
   const send = (m, p) => browser.send(m, p, sessionId);
@@ -139,7 +161,8 @@ async function openPage(browser, width) {
   const phone = width < 600;
   await send('Emulation.setDeviceMetricsOverride', { width, height: phone ? 844 : 900, deviceScaleFactor: phone ? 2 : 1, mobile: false });
   if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, ...(opt.dark ? [{ name: 'prefers-color-scheme', value: 'dark' }] : [])] });
+  for (const c of cookies) if (/^http/.test(target)) await send('Network.setCookie', { ...c, url: new URL(target).origin });
   // Dialogs would freeze the page.
   const off = browser.on((m) => {
     if (m.sessionId === sessionId && m.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
@@ -160,7 +183,11 @@ async function openPage(browser, width) {
     for (const a of document.getAnimations()) { try { a.finish(); } catch { a.pause(); } }
     await nap(50);
   })()`);
-  return { send, run, close: async () => { off(); await browser.send('Target.closeTarget', { targetId }); } };
+  for (const css of opt.click || []) {
+    const hit = await run(`(async (css) => { const e = document.querySelector(css); if (!e) return false; e.click(); await new Promise((r) => setTimeout(r, 500)); for (const a of document.getAnimations()) { try { a.finish(); } catch { a.pause(); } } return true; })(${JSON.stringify(css)})`);
+    if (!hit && targets.length === 1 && !crawl) throw new Error(`There is no ${css} to press on this page.`);
+  }
+  return { send, run, target, close: async () => { off(); await browser.send('Target.closeTarget', { targetId }); } };
 }
 
 // ---------- her voice ----------
@@ -184,6 +211,7 @@ const SAYS = {
   'too-many-sizes': 'How many text sizes does one page need?',
   'tiny-text': 'I shouldn\'t need my other glasses for this.',
   'twin-colours': 'These are the same colour. Except they aren\'t.',
+  'contrast-on-picture': 'Lovely photo. There is text on it, apparently.',
   contrast: 'Is this written in invisible ink?',
   'tight-lines': 'The lines are sitting on each other\'s shoulders.',
   'long-lines': 'By the end of the line I forgot how it began.',
@@ -201,21 +229,29 @@ const SAYS = {
   'side-stripe': 'I\'ve seen this exact card on four hundred websites.',
   'all-centred': 'Everything is centred. It\'s a website, not a wedding invitation.',
   placeholder: 'Who is Lorem?',
+  'no-focus': 'I use the keyboard. Where am I? Nobody knows.',
+  'pages-disagree': 'Did two different people make these pages? They should talk.',
+  'dead-link': 'I clicked. Nothing happened. I clicked again.',
+  'old-year': 'Happy new year. Nobody told the footer.',
+  'mixed-quotes': 'Two kinds of quotation marks. I counted.',
+  'word-twice': 'You said that that twice.',
 };
 const BADGE = { 3: 'broken', 2: 'bothers me', 1: 'tiny thing' };
 
 // ---------- which notes make the list ----------
-const keyOf = (n) => `${n.rule}|${n.where[0]?.selector}`;
+const many = () => targets.length > 1;
+const keyOf = (n) => `${n.rule}|${n.where[0]?.selector}${many() ? `|${short(n.page)}` : ''}`;
 function merge(pages) {
   const out = new Map();
   for (const p of pages) for (const n of p.notes) {
     // Six cards with one mistake are one note.
-    const k = /^(twin|tight-lines|too-many|tiny|small)/.test(n.rule) ? n.rule : `${n.rule}|${n.kind}|${n.rule === 'contrast' ? n.fact : ''}`;
+    const k = /^(twin|tight-lines|long-lines|mixed|too-many|tiny|small)/.test(n.rule) ? n.rule : `${n.rule}|${n.kind}|${n.rule === 'contrast' ? n.fact : ''}`;
     const have = out.get(k);
-    if (!have) out.set(k, { ...n, width: p.width, widths: [p.width], where: [...n.where] });
+    if (!have) out.set(k, { ...n, page: p.url, width: p.width, widths: [p.width], pages: [p.url], where: [...n.where] });
     else {
       if (!have.widths.includes(p.width)) have.widths.push(p.width);
-      if (have.width === p.width) {
+      if (!have.pages.includes(p.url)) have.pages.push(p.url);
+      if (have.width === p.width && have.page === p.url) {
         have.count += n.count;
         for (const w of n.where) if (have.where.length < 8 && !have.where.some((x) => x.selector === w.selector)) have.where.push(w);
         if (n.sev > have.sev) Object.assign(have, { sev: n.sev, fact: n.fact, fix: n.fix, rect: n.rect });
@@ -224,7 +260,7 @@ function merge(pages) {
   }
   // Spacing and alignment are why you called her.
   const HERS = /close|picture$|together|centre$|gap|size$|air|aligned|family|corners/;
-  const score = (n) => n.sev * 10 + (HERS.test(n.rule) ? 6 : 0) + Math.min(n.count, 6) + (n.rect.y < 900 ? 4 : 0) + (n.widths.length > 1 ? 1 : 0);
+  const score = (n) => n.sev * 10 + (HERS.test(n.rule) ? 6 : 0) + Math.min(n.count, 6) + (n.rect.y < 900 ? 4 : 0) + (n.widths.length > 1 ? 1 : 0) + (n.rule === 'pages-disagree' ? 8 : 0) + Math.min(4, (n.pages.length - 1) * 2);
   return [...out.values()].sort((a, b) => score(b) - score(a));
 }
 function pick(notes, n) {
@@ -245,7 +281,7 @@ const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight
 function verdict(shown, all) {
   const broken = all.filter((n) => n.sev === 3).length, n = shown.length;
   const count = NUM[n] || String(n), more = count.toLowerCase();
-  if (!n) return "Wow. This is really beautiful. I have nothing to add. I don't know what to do with my hands.";
+  if (!n) return "Wow. This is really beautiful. I measured everything and there is nothing to fix. Give me a minute, I'll think of something.";
   const notes = n === 1 ? 'note' : 'notes';
   if (broken >= 3) return `Who approved this? ${count} ${notes} to start with.`;
   if (broken) return `It could be beautiful. First, ${more} ${notes}.`;
@@ -280,6 +316,120 @@ async function shoot(page, clip, format = 'png') {
   return Buffer.from(data, 'base64');
 }
 
+// ---------- text over a picture ----------
+// Takes the words away, photographs what is left, and reads the ground behind each line at its worst spot.
+async function overPictures(browser, page, list, width) {
+  const texts = list.filter((t) => t.rect.x >= 0 && t.rect.y >= 0 && t.rect.w > 2 && t.rect.y + t.rect.h < 12000);
+  if (!texts.length) return [];
+  await page.run(`(() => { const s = document.createElement('style'); s.id = 'karen-hush'; s.textContent = '*,*::before,*::after{-webkit-text-fill-color:transparent!important;transition:none!important}'; document.documentElement.append(s); return new Promise((r) => setTimeout(r, 80)); })()`);
+  const height = Math.ceil(Math.max(...texts.map((t) => t.rect.y + t.rect.h))) + 1;
+  const png = (await shoot(page, { x: 0, y: 0, width, height, scale: 1 })).toString('base64');
+  await page.run(`document.getElementById('karen-hush')?.remove()`);
+  // The picture is read in an empty tab, where the page's own rules can't get in the way.
+  const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', background: true });
+  const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
+  const r = await browser.send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression: `(async (b64, texts, width) => {
+    const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+    const k = bmp.width / width;
+    const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    return texts.map(({ ink, lines }) => {
+      let worst = 21;
+      for (const q of lines) {
+        const w = Math.max(1, Math.round(q.w)), h = Math.max(1, Math.round(q.h));
+        const g = new OffscreenCanvas(w, h).getContext('2d'), all = [];
+        g.drawImage(bmp, q.x * k, q.y * k, w * k, h * k, 0, 0, w, h);
+        const d = g.getImageData(0, 0, w, h).data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 250) continue;
+          const bg = [d[i], d[i + 1], d[i + 2]], fg = bg.map((v, n) => ink[n] * ink[3] + v * (1 - ink[3]));
+          const [a, b] = [lum(fg), lum(bg)].sort((m, n) => n - m);
+          all.push((a + 0.05) / (b + 0.05));
+        }
+        all.sort((a, b) => a - b);
+        // One bright pixel is not a problem. One word's worth is.
+        if (all.length) worst = Math.min(worst, all[Math.floor(all.length * 0.05)]);
+      }
+      return worst;
+    });
+  })(${JSON.stringify(png)}, ${JSON.stringify(texts.map(({ ink, lines }) => ({ ink, lines })))}, ${width})` }, sessionId);
+  await browser.send('Target.closeTarget', { targetId });
+  await page.send('Page.bringToFront');
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.text);
+  return texts.flatMap((t, i) => {
+    const k = r.result.value[i];
+    return k >= t.need - 0.1 ? [] : [{
+      rule: 'contrast-on-picture', sev: k < t.need * 0.5 ? 3 : 2, rect: t.rect, count: 1, kind: t.kind, where: [{ selector: t.selector, text: t.text }],
+      fact: `Over the picture the contrast falls to ${k.toFixed(1)}:1 at its worst spot. It needs ${t.need}:1.`, fix: 'Put a darker (or lighter) layer behind the words, or move them to a calm part of the picture.',
+    }];
+  });
+}
+
+// ---------- the keyboard ----------
+// Goes through the page with Tab and looks for things that take the focus and show nothing.
+async function byKeyboard(page) {
+  await page.run(`(() => {
+    const look = (e) => { const f = (s) => [s.outlineStyle === 'none' ? 0 : s.outlineWidth + s.outlineColor, s.boxShadow, s.borderColor, s.borderWidth, s.backgroundColor, s.color, s.textDecorationLine, s.opacity, s.transform].join();
+      return [f(getComputedStyle(e)), f(getComputedStyle(e, '::before')), f(getComputedStyle(e, '::after')), e.parentElement ? f(getComputedStyle(e.parentElement)) : ''].join('|') + [...e.children].slice(0, 6).map((c) => f(getComputedStyle(c))).join('|'); };
+    const st = document.createElement('style'); st.id = 'karen-still'; st.textContent = '*,*::before,*::after{transition:none!important}'; document.documentElement.append(st);
+    const was = new Map([...document.querySelectorAll('a[href],button,summary,[tabindex]')].map((e) => [e, look(e)]));
+    window.__karenFocus = () => { const e = document.activeElement; if (!e || e === document.body || !was.has(e)) return null; const b = e.getBoundingClientRect();
+      return { bare: look(e) === was.get(e) && b.width > 4 && b.height > 4, first: !e.dataset.karenSeen && (e.dataset.karenSeen = '1') === '1', id: e.id, tag: e.tagName.toLowerCase(), cls: (typeof e.className === 'string' ? e.className.trim().split(/\\s+/)[0] : ''), text: (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 60), rect: { x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height } }; };
+  })()`);
+  const bare = [];
+  let seen = 0;
+  for (let i = 0; i < 25; i++) {
+    for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    const f = await page.run('window.__karenFocus()');
+    if (!f) continue;
+    if (!f.first) break;
+    seen++;
+    if (f.bare) bare.push(f);
+  }
+  await page.run(`(() => { document.activeElement?.blur(); document.getElementById('karen-still')?.remove(); document.querySelectorAll('[data-karen-seen]').forEach((e) => e.removeAttribute('data-karen-seen')); delete window.__karenFocus; scrollTo({ top: 0, behavior: 'instant' }); })()`);
+  if (!bare.length) return [];
+  return [{
+    rule: 'no-focus', sev: 2, kind: 'focus', count: bare.length, rect: bare[0].rect,
+    where: bare.slice(0, 6).map((f) => ({ selector: f.id ? `#${f.id}` : f.tag + (f.cls ? `.${f.cls}` : ''), text: f.text })),
+    fact: `With the keyboard, ${bare.length} of the first ${seen} things take the focus and show nothing.`, fix: ':focus-visible { outline: 2px solid; outline-offset: 2px } and never outline: none alone.',
+  }];
+}
+
+// ---------- one app, many screens ----------
+function acrossPages(pages) {
+  const out = [];
+  for (const width of widths) {
+    const set = pages.filter((p) => p.width === width);
+    if (set.length < 3) continue;
+    for (const k of new Set(set.flatMap((p) => Object.keys(p.profile)))) {
+      const have = set.filter((p) => p.profile[k]);
+      if (have.length < 3) continue;
+      const near = (v) => have.filter((p) => Math.abs(p.profile[k].v - v) <= 0.6);
+      const most = have.map((p) => near(p.profile[k].v)).sort((a, b) => b.length - a.length)[0];
+      const odd = have.filter((p) => !most.includes(p));
+      if (!odd.length || most.length / have.length < 0.6) continue;
+      const o = odd[0], q = o.profile[k];
+      out.push({ page: o, note: {
+        rule: 'pages-disagree', sev: 2, kind: k, count: odd.length, rect: q.rect, where: [{ selector: q.selector, text: q.text }],
+        fact: `The ${k} is ${most[0].profile[k].v}px on ${most.length} screens and ${q.v}px on ${short(o.url)}.`, fix: 'One component for all the screens, not one for each.',
+      } });
+    }
+  }
+  return out;
+}
+const short = (url) => { const u = new URL(url); return u.protocol === 'file:' ? u.pathname.split('/').pop() : (u.pathname + u.search) || '/'; };
+function follow(seen, from, room) {
+  // One of each kind of page: /posts/a and /posts/b are the same screen.
+  const base = new URL(from), here = (u) => (base.protocol === 'file:' ? u.protocol === 'file:' && u.pathname.startsWith(dirname(base.pathname)) && existsSync(fileURLToPath(u)) : u.origin === base.origin);
+  const clean = (u) => u.href.split('#')[0].replace(/\/$/, ''), taken = new Set(targets.map((t) => clean(new URL(t)))), kinds = new Set(), out = [];
+  for (const h of seen) {
+    const u = new URL(h), parts = u.pathname.split('/').filter(Boolean), kind = parts.length > 1 && base.protocol !== 'file:' ? parts.slice(0, -1).join('/') : clean(u);
+    if (!here(u) || taken.has(clean(u)) || kinds.has(kind) || out.length >= room) continue;
+    taken.add(clean(u)); kinds.add(kind); out.push(h);
+  }
+  return out;
+}
+
 // ---------- go ----------
 const started = Date.now();
 const browser = await openBrowser().catch((e) => fail(e.message));
@@ -289,29 +439,51 @@ try {
   const probe = readFileSync(join(HERE, 'probe.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '').trim();
   const options = JSON.stringify({ scope: opt.scope, ignore: opt.ignore.split(',').map((s) => s.trim()).filter(Boolean) });
   const open = [];
-  for (const width of widths) {
-    const page = await openPage(browser, width);
+  for (let t = 0; t < targets.length; t++) for (const width of widths) {
+    const page = await openPage(browser, width, targets[t]);
     const seen = await page.run(`(${probe.replace(/;$/, '')})(${options})`);
     if (seen.error) throw new Error(seen.error);
+    if (!opt.ignore.split(',').includes('contrast-on-picture')) {
+      await page.send('Page.bringToFront');
+      try { seen.notes.push(...await overPictures(browser, page, seen.photo, width)); } catch {
+        // Then Claude looks at them.
+        seen.look.push(...seen.photo.map((t) => ({ why: 'text over a picture or a gradient', selector: t.selector, text: t.text })));
+      }
+    }
+    if (width === Math.max(...widths) && width >= 600 && !opt.scope && !opt.click && !opt.ignore.split(',').includes('no-focus')) {
+      await page.send('Page.bringToFront');
+      seen.notes.push(...await byKeyboard(page));
+    }
+    seen.url = targets[t];
     pages.push(seen);
-    open.push(page);
+    if (t === 0 && crawl && width === widths[0]) targets.push(...follow(seen.links, targets[0], Math.min(crawl, 12) - targets.length));
+    // One page stays open for the red pen. Many heavy pages at once would choke the browser, so they are opened again.
+    if (many()) { seen.clean = await shoot(page, { x: 0, y: 0, width, height: Math.min(seen.height, 12000), scale: 1 }); await page.close(); open.push(null); } else open.push(page);
   }
+  if (!opt.ignore.split(',').includes('pages-disagree')) for (const { page, note } of acrossPages(pages)) page.notes.push(note);
   if (pages.every((p) => !p.texts)) throw new Error('There is no text on this page. Is it behind a login, or still loading? Try --wait 3000.');
   notes = merge(pages);
   shown = opt.all ? notes : pick(notes, max);
   shown.forEach((n, i) => { n.n = i + 1; });
   mkdirSync(opt.out, { recursive: true });
-  for (const [i, page] of open.entries()) {
-    const { width, height } = pages[i];
-    const mine = shown.filter((n) => n.width === width);
-    const clean = join(opt.out, `page-${width}.png`);
+  for (const [i, kept] of open.entries()) {
+    const { width, height, url } = pages[i];
+    const mine = shown.filter((n) => n.width === width && n.page === url);
+    const name = many() ? `${targets.indexOf(url) + 1}-${width}` : `${width}`;
+    const clean = join(opt.out, `page-${name}.png`);
     const h = Math.min(height, 12000);
+    if (!kept) {
+      writeFileSync(clean, pages[i].clean);
+      shots[name] = { clean, page: url, width };
+      if (!mine.length) continue;
+    }
+    const page = kept || await openPage(browser, width, url);
     await page.send('Page.bringToFront');
-    writeFileSync(clean, await shoot(page, { x: 0, y: 0, width, height: h, scale: 1 }));
+    if (kept) writeFileSync(clean, await shoot(page, { x: 0, y: 0, width, height: h, scale: 1 }));
     await page.run(draw(mine.map((n) => ({ ...{ x: n.rect.x, y: n.rect.y, w: n.rect.w, h: n.rect.h }, n: n.n }))));
-    const marked = join(opt.out, `marked-${width}.png`);
+    const marked = join(opt.out, `marked-${name}.png`);
     writeFileSync(marked, await shoot(page, { x: 0, y: 0, width, height: h, scale: 1 }));
-    shots[width] = { clean, marked };
+    shots[name] = { clean, marked, page: url, width };
     for (const n of mine) {
       const cw = Math.min(width, Math.max(420, Math.min(n.rect.w + 120, 900))), ch = Math.max(150, Math.min(n.rect.h + 90, 420));
       const x = Math.min(Math.max(0, n.rect.x + Math.min(n.rect.w, cw - 80) / 2 - cw / 2), Math.max(0, width - cw));
@@ -328,14 +500,14 @@ try {
 await browser.close();
 
 const report = {
-  page: target, title: pages[0].title, verdict: verdict(shown, notes), seconds: Math.round((Date.now() - started) / 100) / 10,
-  notes: shown.map(({ n, rule, sev, fact, fix, where, count, width, widths: ws, crop }) => ({ n, rule, weight: BADGE[sev], says: SAYS[rule], fact, fix, count, widths: ws, measuredAt: width, where, crop })),
-  rest: notes.filter((n) => !shown.includes(n)).map((n) => ({ rule: n.rule, weight: BADGE[n.sev], fact: n.fact, count: n.count, selector: n.where[0]?.selector })),
-  look: pages.flatMap((p) => p.look.map((l) => ({ ...l, width: p.width }))), shots,
+  page: targets[0], pages: targets, title: pages[0].title, verdict: verdict(shown, notes), seconds: Math.round((Date.now() - started) / 100) / 10,
+  notes: shown.map(({ n, rule, sev, fact, fix, where, count, width, widths: ws, crop, page, pages: ps }) => ({ n, page, pages: ps, rule, weight: BADGE[sev], says: SAYS[rule], fact, fix, count, widths: ws, measuredAt: width, where, crop })),
+  rest: notes.filter((n) => !shown.includes(n)).map((n) => ({ rule: n.rule, weight: BADGE[n.sev], fact: n.fact, count: n.count, selector: n.where[0]?.selector, page: n.page })),
+  look: pages.flatMap((p) => p.look.map((l) => ({ ...l, page: p.url, width: p.width }))), shots,
   keys: notes.map(keyOf),
 };
 if (before?.keys && before.notes) {
-  const now = new Set(report.keys), old = before.notes.map((n) => ({ n: n.n, rule: n.rule, fact: n.fact, key: `${n.rule}|${n.where[0]?.selector}` }));
+  const now = new Set(report.keys), old = before.notes.map((n) => ({ n: n.n, rule: n.rule, fact: n.fact, key: keyOf(n) }));
   report.since = {
     fixed: old.filter((o) => !now.has(o.key)).map(({ key, ...o }) => o), still: old.filter((o) => now.has(o.key)).map(({ key, ...o }) => o),
     fresh: report.keys.filter((k) => !before.keys.includes(k)).length,
@@ -358,8 +530,9 @@ else {
     console.log(`${c(31, `${n.n}.`)} ${c(1, n.says)} ${c(2, `[${n.weight}, ${n.rule}]`)}`);
     console.log(`   ${n.fact}${n.count > 1 && !/^\d+ /.test(n.fact) ? ` (${n.count} places)` : ''}`);
     console.log(`   Fix: ${n.fix}`);
-    console.log(c(2, `   ${n.where[0]?.selector} at ${n.measuredAt}px`));
+    console.log(c(2, `   ${n.where[0]?.selector} at ${n.measuredAt}px${many() ? ` on ${short(n.page)}${n.pages.length > 1 ? ` and ${n.pages.length - 1} more` : ''}` : ''}`));
   }
+  if (many()) console.log(`\nI looked at ${targets.length} pages: ${targets.map(short).join(', ')}`);
   if (report.rest.length) console.log(`\nI have ${report.rest.length} more. I'm being nice. (--all)`);
   console.log(`\n${c(2, `Marked page: ${join(opt.out, 'report.html')}`)}\n`);
 }

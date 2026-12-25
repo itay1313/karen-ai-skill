@@ -337,8 +337,9 @@
     seen.add(f);
     const e = edge(f), b = box(f);
     if (b.h > 90 || u.lines.length !== 1) continue;
-    const mates = inside(f);
-    if (mates.length !== 1) continue;
+    if (units.filter((q) => f.contains(q.el)).length !== 1) continue;
+    const drawn = (e, w) => !/^(none|normal|"")$/.test(getComputedStyle(e, w).content);
+    if ([f, u.el].some((q) => drawn(q, '::before') || drawn(q, '::after'))) continue;
     const prev = f.previousElementSibling;
     const topLine = e.fill || e.t || (prev && visible(prev) && edge(prev).b && Math.abs(box(prev).b - b.t) < 1);
     if (topLine && (e.fill || e.b) && !(e.fill && b.w >= W - 1)) {
@@ -378,7 +379,10 @@
       const b = box(e), row = rows.find((q) => Math.min(q.b, b.b) - Math.max(q.t, b.t) > Math.min(b.h, q.b - q.t) * 0.5);
       if (row) { row.k.push(e); row.b = Math.max(row.b, b.b); row.t = Math.min(row.t, b.t); } else rows.push({ t: b.t, b: b.b, k: [e] });
     }
+    const kids = kidsOf.get(p);
+    const next = (g) => Math.abs(kids.indexOf(g.a) - kids.indexOf(g.b)) === 1; // nothing else stands between them
     const check = (gaps, axis) => {
+      gaps = gaps.filter(next);
       if (gaps.length < 2) return;
       const vals = gaps.map((g) => g.v);
       const m = mode(vals);
@@ -521,17 +525,23 @@
     }
   }
   if (same.length) note('twin-colours', 1, `Text colours that are nearly the same: ${same.slice(0, 5).join(', ')}.`, `Keep one of each pair and make it a variable.`, [...new Set(extra)].map((u) => u.el), extra[0]);
-  const blind = [];
+  const blind = [], photo = [];
   for (const u of units) {
     if (!u.readable || u.decor || u.s.webkitBackgroundClip === 'text' || u.s.webkitTextFillColor !== u.s.color) continue;
     if (u.el.closest('[disabled],[aria-disabled=true]')) continue;
     const bg = backdrop(u.el);
     const behind = media.some((m) => !u.el.contains(m) && !m.contains(u.el) && box(m).l < u.r && box(m).r > u.l && box(m).t < u.b && box(m).b > u.t);
-    if (!bg || behind) { blind.push(u); continue; }
     let a = 1;
     for (const e of up(u.el)) a *= parseFloat(cs(e).opacity);
-    const c = rgba(u.s.color), ink = over([c[0], c[1], c[2], c[3] * a], bg);
-    const large = u.fs >= 24 || (u.fs >= 18.66 && +u.s.fontWeight >= 700), need = large ? 3 : 4.5, k = contrast(ink, bg);
+    const c = rgba(u.s.color), large = u.fs >= 24 || (u.fs >= 18.66 && +u.s.fontWeight >= 700), need = large ? 3 : 4.5;
+    if (!bg || behind) {
+      // Over a picture the ground is read from the pixels, after this script is done.
+      if (photo.length < 40 && !u.turned) photo.push({ ink: [c[0], c[1], c[2], c[3] * a], need, text: u.text.slice(0, 60), selector: selector(u.el), kind: sig(u.el),
+        lines: u.lines.map((q) => ({ x: q.l, y: q.top, w: q.r - q.l, h: q.base - q.top })), rect: { x: u.l, y: u.t, w: u.r - u.l, h: u.b - u.t } });
+      else blind.push(u);
+      continue;
+    }
+    const ink = over([c[0], c[1], c[2], c[3] * a], bg), k = contrast(ink, bg);
     if (k < need - 0.05) note('contrast', k < need * 0.65 ? 3 : 2, `Contrast ${k.toFixed(1)}:1 (${hex(ink)} on ${hex(bg)}). It needs ${need}:1.`, `Darken the text or the ground until it reads.`, u.el, u);
   }
   for (const u of flat) {
@@ -614,10 +624,50 @@
   const fill = units.filter((u) => /lorem ipsum|dolor sit amet|john doe|jane doe|\[insert|your (company|tagline) here|acme (inc|corp)|placeholder text/i.test(u.text));
   if (fill.length) note('placeholder', 3, `Placeholder text: "${fill[0].text.slice(0, 40)}".`, `Write the real words.`, fill.map((u) => u.el), fill[0]);
 
+  // ========== 8. nobody read it again ==========
+  const dead = all.filter((e) => {
+    if (e.tagName !== 'A' || !e.hasAttribute('href') || e.getAttribute('role') === 'button') return false;
+    const h = e.getAttribute('href').trim();
+    if (h === '' || h === '#' || /^javascript:\s*(void|;|$)/i.test(h)) return true;
+    let id = h.slice(1);
+    try { id = decodeURIComponent(id); } catch { /* used as written */ }
+    return /^#[^/!]/.test(h) && id !== 'top' && !document.getElementById(id) && !document.getElementsByName(id).length;
+  });
+  if (dead.length) note('dead-link', 2, `${dead.length} link${dead.length > 1 ? 's' : ''} that lead${dead.length > 1 ? '' : 's'} nowhere: ${[...new Set(dead.map((e) => `"${words(e) || 'no text'}"`))].slice(0, 3).join(', ')}.`, `Give ${dead.length > 1 ? 'them' : 'it'} a real address, or make it a button if it does something here.`, dead);
+  const now = new Date().getFullYear();
+  const old = units.find((u) => /(©|\(c\)|copyright|כל הזכויות)/i.test(u.text) && /\b20\d\d\b/.test(u.text) && Math.max(...u.text.match(/\b20\d\d\b/g).map(Number)) < now);
+  if (old) note('old-year', 1, `The copyright line says ${Math.max(...old.text.match(/\b20\d\d\b/g).map(Number))}. It is ${now}.`, `Print the current year, or take the year out.`, old.el, old);
+  const straight = units.filter((u) => /[A-Za-z]'[a-z]|"[^"]{2,}"/.test(u.text)), curly = units.filter((u) => /[\u2018\u2019\u201C\u201D]/.test(u.text));
+  if (straight.length && curly.length) {
+    const few = straight.length <= curly.length ? straight : curly;
+    note('mixed-quotes', 1, `Straight quotes in ${straight.length} text${straight.length > 1 ? 's' : ''} and curly ones in ${curly.length}.`, `Curly everywhere.`, few.map((u) => u.el), few[0]);
+  }
+  const twice = units.find((u) => /(?:^|\s)([\p{L}]{2,})\s+\1(?=[\s.,;:!?]|$)/iu.test(u.text) && !/\b(that that|had had|bye bye|לאט לאט|מאוד מאוד|יום יום|טוב טוב)\b|לאט לאט|מאוד מאוד|יום יום/i.test(u.text) && u.text.length > 20);
+  if (twice) note('word-twice', 2, `The same word twice in a row: "${twice.text.match(/([\p{L}]{2,})\s+\1(?=[\s.,;:!?]|$)/iu)[0]}".`, `Take one out.`, twice.el, twice);
+
+  // ---------- what every screen of one app should share ----------
+  const profile = {};
+  const keep = (k, v, el) => { const b = box(el); profile[k] = { v: r1(v), selector: selector(el), text: words(el), rect: { x: b.l, y: b.t, w: b.w, h: b.h } }; };
+  const h1 = flat.find((u) => u.el.tagName === 'H1');
+  if (h1) keep('main heading size', h1.fs, h1.el);
+  const bar = all.find((e) => e.tagName === 'HEADER' && box(e).t < 40 && box(e).w > W * 0.8);
+  if (bar) keep('header height', box(bar).h, bar);
+  const para = flat.filter((u) => !u.head && u.text.length > 60), pm = para.length && mode(para.map((u) => u.fs), 0.1);
+  if (pm) keep('body text size', pm.v, para.find((u) => u.fs === pm.v).el);
+  const press = all.filter((e) => /^(A|BUTTON)$/.test(e.tagName) && edge(e).fill && box(e).h >= 28 && box(e).h <= 72 && box(e).w < 360 && !pinned(e) && !bar?.contains(e));
+  if (press.length) {
+    keep('button height', mode(press.map((e) => box(e).h), 0.6).v, press[0]);
+    keep('button corner', parseFloat(cs(press[0]).borderTopLeftRadius), press[0]);
+  }
+  if (h1 && !/center/.test(h1.s.textAlign)) keep('side margin of the heading', h1.rtl ? W - h1.r : h1.l, h1.el);
+  // Same site, by link, for --crawl. Nothing that signs out, deletes or downloads.
+  const links = [...new Set([...document.querySelectorAll('a[href]')].filter((a) => !a.hasAttribute('download')).map((a) => a.href.split('#')[0]))]
+    .filter((h) => !/log-?out|sign-?out|delete|remove|unsubscribe|cancel|\.(pdf|zip|png|jpe?g|svg|csv|xlsx?|docx?|mp4|xml|json)(\?|$)/i.test(h));
+
   return {
-    title: document.title, width: W, height: Math.max(doc.scrollHeight, innerHeight), lang: document.documentElement.lang, dir: cs(document.documentElement).direction,
-    texts: units.length, notes: found,
-    // What a measuring tape can't settle: Claude has to look at these.
+    profile, links, title: document.title, width: W, height: Math.max(doc.scrollHeight, innerHeight), lang: document.documentElement.lang, dir: cs(document.documentElement).direction,
+    texts: units.length, notes: found, photo,
+    // What she didn't get to measure: Claude has to look at these.
     look: blind.slice(0, 12).map((u) => ({ why: 'text over a picture or a gradient', selector: selector(u.el), text: u.text.slice(0, 60) })),
   };
 }
