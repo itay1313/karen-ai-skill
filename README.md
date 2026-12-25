@@ -6,7 +6,7 @@ Karen is a skill for Claude Code. She opens your page, or your whole app, in a r
 
 She is annoying. She is also right, and she brings the fix.
 
-![A landing page with Karen's six notes circled in red pen](docs/marked.png)
+![Karen gives a page six notes, measures again after the fix, and has six more](docs/karen.gif)
 
 ```
 It could be beautiful. First, six notes.
@@ -102,6 +102,8 @@ node karen-ai-skill/skills/karen/scripts/karen.mjs http://localhost:3000 --stric
 ```
 
 `--strict` exits with 1 while something is broken. You get a `report.html` with every note marked in red pen, ready to send to whoever made the page. That may be you.
+
+![A landing page with Karen's six notes circled in red pen](docs/marked.png)
 
 | Option | |
 |---|---|
