@@ -120,6 +120,8 @@ node karen-qa/skills/karen/scripts/karen.mjs http://localhost:3000 --strict
 
 Then it's a bug, and she would hate that. Open an issue with the page and the note. Every rule in [the tests](test/karen.test.mjs) has a page that breaks it and a page that is close but fine. `npm test` runs them.
 
+This is version 0.1. The measuring has tests; the taste is new, and will get better with your issues.
+
 On her own the script sees a page as it loads. Give her `--click` for what is behind a button. She looks at web apps, not native ones.
 
 ## Fewer notes next time
