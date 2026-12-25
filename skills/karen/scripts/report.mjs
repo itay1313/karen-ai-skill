@@ -39,6 +39,8 @@ export function html(r) {
   code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
   img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
   footer { padding-top: 40px; border-top: 1px solid var(--line); color: var(--soft); }
+  .from { margin-top: 16px; max-width: 60ch; }
+  .from a { color: var(--ink); }
   @media (max-width: 760px) { main { padding: 48px 20px; } .note { grid-template-columns: minmax(0, 1fr); gap: 24px; } ol { margin-top: 40px; } }
 </style>
 <main>
@@ -47,7 +49,8 @@ export function html(r) {
   ${r.since ? `<p class="since">Since last time: ${r.since.fixed.length} fixed, ${r.since.still.length} not. I noticed.</p>` : ''}
   <ol>${notes}
   </ol>
-  <footer>${r.rest.length ? `I have ${r.rest.length} more. I'm being nice.` : 'That is everything. I looked twice.'}</footer>
+  <footer>${r.rest.length ? `I have ${r.rest.length} more. I'm being nice.` : 'That is everything. I looked twice.'}
+    <p class="from">Karen is free and open source, from the maker of <a href="https://flashdsm.com/?utm_source=karen&amp;utm_medium=report">Flash DSM</a>, the design system your AI agent reads before it builds.</p></footer>
 </main>
 </html>
 `;

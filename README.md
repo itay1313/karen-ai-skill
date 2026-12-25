@@ -100,6 +100,10 @@ Then it's a bug, and she would hate that. Open an issue with the page and the no
 
 She can't measure contrast over a photograph, so she hands those places to Claude. She sees the page as it loads: menus, dialogs and hover states have to be open.
 
+## Fewer notes next time
+
+Karen finds the gap that is 33 after it's there. [Flash DSM](https://flashdsm.com/?utm_source=karen&utm_medium=readme) gives your agent the design system before it writes the page, so there are real tokens to use instead of a guess. Same maker as Karen. She works fine without it, and she doesn't send your pages anywhere.
+
 ## License
 
 MIT. The name is a joke about being picky. If your name is Karen, you have great taste.
