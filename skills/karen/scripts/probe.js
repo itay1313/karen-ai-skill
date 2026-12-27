@@ -309,6 +309,8 @@
     }
   }
   const order = flat.filter((u) => !u.pinned).sort((a, b) => a.t - b.t);
+  // Line against line. The box around a text that wraps also covers words that aren't its own.
+  const collide = (a, b) => a.lines.some((p) => b.lines.some((q) => Math.min(p.r, q.r) - Math.max(p.l, q.l) >= 6 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 3));
   for (let i = 0; i < order.length; i++) {
     const a = order[i];
     for (let j = i + 1; j < order.length; j++) {
@@ -320,8 +322,8 @@
       const title = a.el.closest('h1,h2,h3,h4,h5,h6,[role=heading]');
       if (title && title.contains(b.el)) continue;
       const near = a.el.parentElement === b.el.parentElement || a.el.parentElement?.parentElement === b.el.parentElement?.parentElement;
-      if (y < -3 && a.b - Math.max(a.t, b.t) > 3) {
-        note('overlap', 3, `Two texts are printed over each other: "${a.text.slice(0, 28)}" and "${b.text.slice(0, 28)}".`, `Give them room, or take one out of the flow on purpose.`, [b.el, a.el], { l: Math.min(a.l, b.l), r: Math.max(a.r, b.r), t: Math.min(a.t, b.t), b: Math.max(a.b, b.b) });
+      if (y < -3) {
+        if (collide(a, b)) note('overlap', 3, `Two texts are printed over each other: "${a.text.slice(0, 28)}" and "${b.text.slice(0, 28)}".`, `Give them room, or take one out of the flow on purpose.`, [b.el, a.el], { l: Math.min(a.l, b.l), r: Math.max(a.r, b.r), t: Math.min(a.t, b.t), b: Math.max(a.b, b.b) });
       } else if (near && y >= -3 && y < Math.min(a.fs, b.fs) * 0.35 && a.frame === b.frame) {
         note('stuck-together', 2, `${px(Math.max(0, y))} between "${a.text.slice(0, 28)}" and the text under it.`, `Open the gap to at least half the text size.`, [b.el, a.el], { l: Math.min(a.l, b.l), r: Math.max(a.r, b.r), t: a.t, b: b.b });
       }
@@ -600,7 +602,9 @@
     const small = all.filter((e) => /^(A|BUTTON|SUMMARY)$/.test(e.tagName) && !units.some((u) => u.el !== e && u.el.contains(e)) && (box(e).h < 40 || box(e).w < 24));
     if (small.length) {
       const h = Math.min(...small.map((e) => box(e).h));
-      note('small-target', h < 24 ? 2 : 1, `${small.length} thing${small.length > 1 ? 's' : ''} to press under 40px tall. The smallest is ${px(h)}.`, `Give a finger 44px. Padding is enough, the word can stay small.`, small);
+      // The one that misses by most, on whichever side it misses.
+      const worst = small.map(box).sort((a, b) => Math.min(a.w / 24, a.h / 40) - Math.min(b.w / 24, b.h / 40))[0];
+      note('small-target', h < 24 ? 2 : 1, `${small.length} thing${small.length > 1 ? 's' : ''} to press that ${small.length > 1 ? 'are' : 'is'} under 40px tall or 24px wide. The smallest is ${px(worst.w)} wide and ${px(worst.h)} tall.`, `Give a finger 44px each way. Padding is enough, the word can stay small.`, small);
     }
   }
 
@@ -652,9 +656,12 @@
   const keep = (k, v, el) => { const b = box(el); profile[k] = { v: r1(v), selector: selector(el), text: words(el), rect: { x: b.l, y: b.t, w: b.w, h: b.h } }; };
   const h1 = flat.find((u) => u.el.tagName === 'H1');
   if (h1) keep('main heading size', h1.fs, h1.el);
-  const bar = all.find((e) => e.tagName === 'HEADER' && box(e).t < 40 && box(e).w > W * 0.8);
+  // A line of news may stand above it, so it doesn't have to touch the top.
+  const bar = all.find((e) => (e.tagName === 'HEADER' || e.getAttribute('role') === 'banner') && !e.closest('main,article,section') && box(e).t < 200 && box(e).w > W * 0.8);
   if (bar) keep('header height', box(bar).h, bar);
-  const para = flat.filter((u) => !u.head && u.text.length > 60), pm = para.length && mode(para.map((u) => u.fs), 0.1);
+  // The small print around a page, or inside a card or a table, is not its body text, even when there is little else to read.
+  const around = (el) => !!el.closest('nav,aside,a,button,label,figcaption,table,small,[role=navigation],[role=contentinfo]') || !!bar?.contains(el) || [...up(el)].some((e) => e.tagName === 'FOOTER' && !e.parentElement.closest('main,article,section'));
+  const para = flat.filter((u) => !u.head && u.text.length > 60 && !around(u.el)), pm = para.length && mode(para.map((u) => u.fs), 0.1);
   if (pm) keep('body text size', pm.v, para.find((u) => u.fs === pm.v).el);
   const press = all.filter((e) => /^(A|BUTTON)$/.test(e.tagName) && edge(e).fill && box(e).h >= 28 && box(e).h <= 72 && box(e).w < 360 && !pinned(e) && !bar?.contains(e));
   if (press.length) {
@@ -666,10 +673,21 @@
   const links = [...new Set([...document.querySelectorAll('a[href]')].filter((a) => !a.hasAttribute('download')).map((a) => a.href.split('#')[0]))]
     .filter((h) => !/log-?out|sign-?out|delete|remove|unsubscribe|cancel|\.(pdf|zip|png|jpe?g|svg|csv|xlsx?|docx?|mp4|xml|json)(\?|$)/i.test(h));
 
+  // Words drawn as a picture: the letters are pixels, so nothing here measured them.
+  const drawn = [];
+  for (const m of media) {
+    if (box(m).w <= 48 || box(m).h < 12 || m.closest('[aria-hidden=true]') && !m.alt) continue;
+    const twin = [...m.parentElement.children].find((e) => e !== m && !visible(e) && e.checkVisibility?.({ visibilityProperty: true }) && /\p{L}/u.test(e.textContent));
+    const holder = m.closest('h1,h2,h3,h4,h5,h6,a,button');
+    const name = (m.alt || m.getAttribute('aria-label') || '').trim();
+    const alone = holder && /\p{L}/u.test(name) && /^H/.test(holder.tagName) && !units.some((u) => holder.contains(u.el));
+    if (twin || alone) drawn.push({ m, text: (twin ? twin.textContent : name).replace(/\s+/g, ' ').trim() });
+  }
+
   return {
     profile, links, title: document.title, width: W, height: Math.max(doc.scrollHeight, innerHeight), lang: document.documentElement.lang, dir: cs(document.documentElement).direction,
     texts: units.length, notes: found, photo,
     // What she didn't get to measure: Claude has to look at these.
-    look: blind.slice(0, 12).map((u) => ({ why: 'text over a picture or a gradient', selector: selector(u.el), text: u.text.slice(0, 60) })),
+    look: [...(drawn.length ? [{ why: 'words drawn as a picture: not measured for size, gaps, contrast, line breaks or cut letters', selector: selector(drawn[0].m), text: drawn.map((d) => d.text).join(' / ').slice(0, 160), count: drawn.length }] : []), ...blind.slice(0, 12).map((u) => ({ why: 'text over a picture or a gradient', selector: selector(u.el), text: u.text.slice(0, 60) }))],
   };
 }

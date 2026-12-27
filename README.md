@@ -129,7 +129,7 @@ npx --yes github:itay1313/karen-ai-skill http://localhost:3000 --strict
 | `--cookie "session=..."` | a page behind a login |
 | `--scope ".pricing"` | one part of the page |
 | `--ignore tiny-text` | leave a rule out |
-| `--since old.json` | what was fixed since that report |
+| `--since old.json` | what was fixed since that report, and what moved by accident |
 | `--wait 3000` | more time for a slow page |
 | `--out dir` | where the report goes |
 | `--json` | the report as JSON |

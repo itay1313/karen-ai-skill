@@ -278,9 +278,10 @@ function pick(notes, n) {
 }
 
 const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-function verdict(shown, all) {
+function verdict(shown, all, unseen) {
   const broken = all.filter((n) => n.sev === 3).length, n = shown.length;
   const count = NUM[n] || String(n), more = count.toLowerCase();
+  if (!n && unseen) return "It's nice. But there are things here my tape can't reach, so don't tell anyone I approved it. Look at those first.";
   if (!n) return "Wow. This is really beautiful. I measured everything and there is nothing to fix. Give me a minute, I'll think of something.";
   const notes = n === 1 ? 'note' : 'notes';
   if (broken >= 3) return `Who approved this? ${count} ${notes} to start with.`;
@@ -500,17 +501,23 @@ try {
 await browser.close();
 
 const report = {
-  page: targets[0], pages: targets, title: pages[0].title, verdict: verdict(shown, notes), seconds: Math.round((Date.now() - started) / 100) / 10,
+  page: targets[0], pages: targets, title: pages[0].title, verdict: verdict(shown, notes, pages.some((p) => p.look.length)), seconds: Math.round((Date.now() - started) / 100) / 10,
   notes: shown.map(({ n, rule, sev, fact, fix, where, count, width, widths: ws, crop, page, pages: ps }) => ({ n, page, pages: ps, rule, weight: BADGE[sev], says: SAYS[rule], fact, fix, count, widths: ws, measuredAt: width, where, crop })),
   rest: notes.filter((n) => !shown.includes(n)).map((n) => ({ rule: n.rule, weight: BADGE[n.sev], fact: n.fact, count: n.count, selector: n.where[0]?.selector, page: n.page })),
   look: pages.flatMap((p) => p.look.map((l) => ({ ...l, page: p.url, width: p.width }))), shots,
   keys: notes.map(keyOf),
+  sizes: pages.map((p) => ({ page: short(p.url), width: p.width, ...Object.fromEntries(Object.entries(p.profile).map(([k, q]) => [k, q.v])) })),
 };
 if (before?.keys && before.notes) {
   const now = new Set(report.keys), old = before.notes.map((n) => ({ n: n.n, rule: n.rule, fact: n.fact, key: keyOf(n) }));
   report.since = {
     fixed: old.filter((o) => !now.has(o.key)).map(({ key, ...o }) => o), still: old.filter((o) => now.has(o.key)).map(({ key, ...o }) => o),
     fresh: report.keys.filter((k) => !before.keys.includes(k)).length,
+    // A fix can push something else. These are the shared sizes that are not what they were.
+    moved: report.sizes.flatMap((s) => {
+      const was = before.sizes?.find((b) => b.page === s.page && b.width === s.width) || {};
+      return Object.keys(s).filter((k) => typeof was[k] === 'number' && k !== 'width' && Math.abs(was[k] - s[k]) > 0.6).map((what) => ({ page: s.page, width: s.width, what, was: was[what], is: s[what] }));
+    }),
   };
 }
 writeFileSync(join(opt.out, 'report.json'), JSON.stringify(report, null, 2));
@@ -523,8 +530,9 @@ else {
   const c = (code, s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : s);
   console.log(`\n${c(1, report.verdict)}\n`);
   if (report.since) {
-    const { fixed, still, fresh } = report.since;
+    const { fixed, still, fresh, moved } = report.since;
     console.log(`Last time: ${fixed.length} fixed, ${still.length} not${still.length ? ` (${still.map((s) => s.n).join(', ')}). I noticed` : ''}.${fresh ? ` And ${fresh} new.` : ''}\n`);
+    if (moved.length) console.log(`These moved. Did you mean to?\n${moved.slice(0, 8).map((m) => `   The ${m.what} went from ${m.was}px to ${m.is}px at ${m.width}px${many() ? ` on ${m.page}` : ''}`).join('\n')}${moved.length > 8 ? `\n   and ${moved.length - 8} more in report.json` : ''}\n`);
   }
   for (const n of report.notes) {
     console.log(`${c(31, `${n.n}.`)} ${c(1, n.says)} ${c(2, `[${n.weight}, ${n.rule}]`)}`);
@@ -533,6 +541,19 @@ else {
     console.log(c(2, `   ${n.where[0]?.selector} at ${n.measuredAt}px${many() ? ` on ${short(n.page)}${n.pages.length > 1 ? ` and ${n.pages.length - 1} more` : ''}` : ''}`));
   }
   if (many()) console.log(`\nI looked at ${targets.length} pages: ${targets.map(short).join(', ')}`);
+  if (report.look.length) {
+    // One line for each reason, not one for each place.
+    const why = new Map();
+    for (const l of report.look) {
+      const at = why.get(l.why) || why.set(l.why, new Map()).get(l.why), k = l.count ? short(l.page) : `${l.selector}${many() ? ` on ${short(l.page)}` : ''}`;
+      at.set(k, Math.max(at.get(k) || 0, l.count || 0));
+    }
+    console.log(`\nI couldn't measure these. Look at them yourself:`);
+    for (const [reason, at] of why) {
+      const list = [...at].map(([k, n]) => (n ? `${k} (${n})` : k));
+      console.log(`   ${reason[0].toUpperCase()}${reason.slice(1)}.\n   ${list.slice(0, 12).join(', ')}${list.length > 12 ? ` and ${list.length - 12} more` : ''}`);
+    }
+  }
   if (report.rest.length) console.log(`\nI have ${report.rest.length} more. I'm being nice. (--all)`);
   console.log(`\n${c(2, `Marked page: ${join(opt.out, 'report.html')}`)}\n`);
 }
