@@ -6,7 +6,7 @@ Karen is a skill for Claude Code. She opens your page, or your whole app, in a r
 
 She is annoying. She is also right, and she brings the fix.
 
-![Karen gives a page six notes, measures again after the fix, and has six more](docs/karen.gif)
+![A surf school's bookings screen: Karen's notes, the makeover, and two more notes](docs/karen.gif)
 
 ```
 It could be beautiful. First, six notes.
@@ -40,6 +40,7 @@ Then:
 ```
 /karen:karen http://localhost:3000
 /karen:karen fix
+/karen:karen makeover
 ```
 
 Or just say "ask Karen to look at this page".
@@ -91,6 +92,12 @@ Claude opens the menus, the dialogs, the empty list and the form with errors, an
 ```
 Last time: 4 fixed, 2 not (3, 5). I noticed.
 ```
+
+## Makeover
+
+Sometimes the notes are all fixed and the page is still ugly. `/karen:karen makeover` asks what the screen is for and builds that, with the same lessons, numbers and links. Then she measures the new one as hard as the old one.
+
+The film above is [before](examples/surf/before.html) and [after](examples/surf/after.html): 18 notes, then 2, then none.
 
 ## Without Claude
 

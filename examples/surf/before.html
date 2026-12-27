@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidewell: today</title>
+<!-- The bookings screen of a surf school that doesn't exist. It works. Karen has notes. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/1.5 Inter, "Helvetica Neue", Arial, sans-serif; color: #2e2a47; background: linear-gradient(135deg, #667eea 0%, #a35bd6 55%, #f093fb 100%); min-height: 100vh; display: flex; }
+  a { color: inherit; text-decoration: none; }
+  aside { width: 232px; flex: none; padding: 26px 16px; background: rgba(255,255,255,.14); color: #fff; }
+  .logo { font-size: 23px; font-weight: 800; margin: 0 8px 26px; }
+  aside nav a { display: block; padding: 11px 14px; border-radius: 12px; margin-bottom: 6px; }
+  aside nav a:nth-child(3) { margin-bottom: 11px; }
+  aside nav a.on { background: linear-gradient(90deg, #7c3aed, #ec4899); box-shadow: 0 8px 20px rgba(124,58,237,.5); }
+  main { flex: 1; min-width: 0; padding: 26px 30px 30px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; gap: 16px; }
+  h1 { font-size: 31px; background: linear-gradient(90deg, #fff, #fbcfe8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .sub { color: #ddd0f7; }
+  .tools { display: flex; gap: 12px; align-items: center; }
+  .search { width: 190px; border: 0; border-radius: 20px; padding: 11px 16px; font: inherit; background: rgba(255,255,255,.85); }
+  .btn { background: linear-gradient(90deg, #7c3aed, #ec4899); color: #fff; font-weight: 700; padding: 14px 22px 8px; border-radius: 22px; box-shadow: 0 8px 22px rgba(236,72,153,.5); white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 20px; }
+  .stat { background: rgba(255,255,255,.9); border-radius: 20px; padding: 18px; text-align: center; box-shadow: 0 12px 32px rgba(76,29,149,.25); }
+  .stat i { font-style: normal; font-size: 28px; }
+  .stat b { display: block; font-size: 29px; background: linear-gradient(90deg, #7c3aed, #ec4899); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .stat span { color: #a6a0bd; font-size: 14px; }
+  .cols { display: grid; grid-template-columns: 1fr 300px; gap: 22px; align-items: start; }
+  .panel { background: rgba(255,255,255,.93); border-radius: 22px; padding: 20px; box-shadow: 0 12px 32px rgba(76,29,149,.25); }
+  .panel h2 { font-size: 19px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: #a6a0bd; text-align: left; padding: 6px 8px; }
+  td { padding: 11px 8px; border-top: 1px solid #ece8f7; }
+  .pill { font-size: 12px; font-weight: 700; padding: 2px 4px; border-radius: 9px; }
+  .paid { background: #d1fae5; color: #34b27b; } .open { background: #fef3c7; color: #d9a21b; }
+  .side .panel + .panel { margin-top: 18px; }
+  .side li { list-style: none; padding: 6px 0; } .side ul { padding: 0; }
+</style>
+<aside>
+  <div class="logo">🌊 Tidewell</div>
+  <nav><a class="on" href="/today">📊 Today</a><a href="/lessons">🏄 Lessons</a><a href="/students">👥 Students</a><a href="/coaches">🧑‍🏫 Coaches</a><a href="/payments">💳 Payments</a><a href="/settings">⚙️ Settings</a></nav>
+</aside>
+<main>
+  <div class="top">
+    <div><h1>Welcome back, Dana! 👋</h1><p class="sub">Friday 26 June, 10:10</p></div>
+    <div class="tools"><input class="search" placeholder="🔍 Search" aria-label="Search"><a class="btn" href="/new">✨ New booking</a></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><i>🏄</i><b>5</b><span>Lessons</span></div>
+    <div class="stat"><i>👥</i><b>24</b><span>Surfers</span></div>
+    <div class="stat"><i>💰</i><b>$1,495</b><span>Booked</span></div>
+    <div class="stat"><i>⚠️</i><b>3</b><span>Open deposits</span></div>
+  </div>
+  <div class="cols">
+    <div class="panel"><h2>📅 Today’s lessons</h2>
+      <table>
+        <tr><th>Time</th><th>Lesson</th><th>Coach</th><th>Places</th><th>Deposits</th><th>Total</th></tr>
+        <tr><td>08:00–09:30</td><td>First wave</td><td>Noa</td><td>6 of 6</td><td><span class="pill paid">All paid</span></td><td>$390</td></tr>
+        <tr><td>09:30–10:30</td><td>Kids</td><td>Marco</td><td>8 of 8</td><td><span class="pill paid">All paid</span></td><td>$360</td></tr>
+        <tr><td>11:00–12:00</td><td>Private</td><td>Lena</td><td>1 of 1</td><td><span class="pill paid">All paid</span></td><td>$110</td></tr>
+        <tr><td>13:30–15:00</td><td>First wave</td><td>Noa</td><td>4 of 6</td><td><span class="pill open">1 open</span></td><td>$260</td></tr>
+        <tr><td>15:30–17:00</td><td>Green waves</td><td>Marco</td><td>5 of 6</td><td><span class="pill open">2 open</span></td><td>$375</td></tr>
+      </table>
+    </div>
+    <div class="side">
+      <div class="panel"><h2>🌙 Tide</h2><ul><li>⬇️ Low 05:50, 0.4 m</li><li>⬆️ High 12:05, 1.9 m</li><li>⬇️ Low 18:20, 0.5 m</li></ul></div>
+      <div class="panel"><h2>💨 Wind</h2><ul><li>Until 13:00: 8 kn offshore</li><li>From 13:00: 14 kn onshore</li></ul></div>
+    </div>
+  </div>
+</main>
+</html>
