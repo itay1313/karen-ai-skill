@@ -42,7 +42,7 @@ Measuring finds what is uneven. It can't find what is ugly, pointless or done on
 
 1. Open the clean screenshots, each width, and then the crops of the strongest notes.
 2. Throw out every note that is wrong or deliberate. One false note and nobody listens to Karen again.
-3. Check the places listed under `look` in the report. The tape didn't get to them.
+3. Check the places listed under `look` in the report. The tape didn't get to them. Words drawn as a picture (a logo, a headline exported as an image) are there too: look at each for cut letters, bad line breaks and uneven size, and don't call the page clean before you did.
 4. Read [references/eye.md](references/eye.md) and add what you see that the script can't.
 5. Read every word on the page, slowly, like someone looking for a mistake. Add up the numbers.
 
@@ -98,7 +98,7 @@ For "fix it" or `/karen fix`:
    cp .karen/report.json /tmp/karen-before.json
    node "${CLAUDE_SKILL_DIR}/scripts/karen.mjs" <page> --all --since /tmp/karen-before.json
    ```
-4. Look at the new screenshots too. A fix that breaks the phone is not a fix.
+4. Look at the new screenshots too, and at what `since.moved` lists: the header, the buttons or the text size that changed while you fixed something else. If you didn't mean it, it's a new mistake. A fix that breaks the phone is not a fix.
 5. Stop when nothing real is left, or after three rounds. Ideas don't count: offer them, and build only the ones the user picks. Then say what was fixed, with before and after numbers, and what you left and why.
 6. When the notes are fixed and the page is still ugly, say so, and offer the makeover.
 

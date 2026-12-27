@@ -39,6 +39,7 @@ const CASES = [
   ['head-gap', [12, 12, 18].map((g) => `<div class="b" style="margin-bottom:60px"><h2 style="margin-bottom:${g}px">Title</h2>${P}</div>`).join(''), [12, 12, 12].map((g, i) => `<div class="b" style="margin-bottom:60px"><h2 style="margin-bottom:${g}px">${['Title', 'Typography', 'Air'][i]}</h2>${P}</div>`).join('')],
   ['wrong-family', `${P}<h3 style="margin:8px 0 30px">Deposits</h3>${P}`, `${P}<h3 style="margin:40px 0 8px">Deposits</h3>${P}`],
   ['overlap', `<div style="position:relative"><p>Lessons move with the water</p><p style="position:absolute;top:6px">Deposits land first</p></div>`, `<div>${P}${P}</div>`],
+  ['overlap', `<div style="position:relative;width:220px"><p>Lessons move with the water and students hear first</p><p style="position:absolute;top:30px;left:20px">Deposits land first</p></div>`, `<p style="width:260px"><b>The whole family, all weights</b> <span>and it is yours for good, on every screen</span></p>`],
   ['contrast', '<p style="color:#aaa">Hard to read</p>', '<p style="color:#666">Easy to read</p>'],
   ['nested-corners', '<div style="border-radius:16px;padding:8px;background:#dde;width:300px"><div style="border-radius:16px;background:#fff;padding:30px">In</div></div>', '<div style="border-radius:16px;padding:8px;background:#dde;width:300px"><div style="border-radius:8px;background:#fff;padding:30px">In</div></div>'],
   ['sideways-scroll', '<div style="width:1400px;height:20px;background:#ccc"></div><p>Hi</p>', '<div style="overflow:auto"><div style="width:1400px;height:20px;background:#ccc"></div></div><p>Hi</p>'],
@@ -89,6 +90,52 @@ describe('the rest of her', { concurrency: 4 }, () => {
     const second = await look('<p style="color:#444">Hard to read</p>', { extra: ['--since', file] });
     assert.equal(second.since.fixed.length, 1);
     assert.equal(second.since.still.length, 0);
+  });
+  test('--since says what a fix pushed', async () => {
+    const app = join(dir, 'pushed.html'), out = join(dir, 'pushed');
+    const write = (pad) => writeFileSync(app, `<!doctype html><title>t</title><meta name="viewport" content="width=device-width"><style>body{margin:0;font:16px Arial}</style><p style="margin:0;padding:20px">Closed on Saturday, open again on Sunday morning.</p><header style="padding:${pad}px 20px">Bread</header>`);
+    write(10);
+    await run([app, '--width', '390', '--wait', '0', '--out', out]);
+    const old = join(dir, 'pushed-old.json');
+    writeFileSync(old, readFileSync(join(out, 'report.json')));
+    write(32);
+    const again = await run([app, '--width', '390', '--wait', '0', '--out', out, '--since', old]);
+    const [m] = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).since.moved;
+    assert.equal(m.what, 'header height');
+    assert.equal(Math.round(m.is - m.was), 44);
+    assert.match(again.stdout, /These moved/);
+    writeFileSync(old, readFileSync(join(out, 'report.json')));
+    await run([app, '--width', '390', '--wait', '0', '--out', out, '--since', old]);
+    assert.deepEqual(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).since.moved, []);
+  });
+  test('a narrow thing to press is called narrow', async () => {
+    const link = (css) => `<a href="/x" style="display:inline-block;${css}">Go</a>`;
+    const r = await look(link('width:20px;height:44px'), { width: '390' });
+    assert.match(r.notes.find((q) => q.rule === 'small-target').fact, /20px wide and 44px tall/);
+    assert.ok(!rules(await look(link('width:44px;height:44px'), { width: '390' })).includes('small-target'));
+  });
+  test('words drawn as a picture are owned up to, icons and photos are not', async () => {
+    const pic = (w, h, alt = '') => `<img width="${w}" height="${h}" alt="${alt}" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E">`;
+    const vh = '<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Fresh bread</span>';
+    const [a, b, c] = await Promise.all([look(`<h1><span>${vh}${pic(400, 90)}</span></h1>${P}`), look(`<h1>${pic(400, 90, 'Fresh bread')}</h1>${P}`), look(`<button>${vh}${pic(24, 24)}</button>${pic(400, 300, 'A loaf on a table')}${P}`)]);
+    assert.match(a.look[0].why, /drawn as a picture/);
+    assert.match(b.look[0].text, /Fresh bread/);
+    assert.deepEqual(c.look, []);
+  });
+  test('the small print in a footer is not the body text of a short page', async () => {
+    const long = 'Lessons move with the water, and students hear about it before anyone else does.';
+    const page = (main, foot = 14) => `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>t</title><style>body{font:18px Arial;padding:40px;margin:0}</style><main>${main}</main><footer><p style="font-size:${foot}px">${long}</p></footer></html>`;
+    const app = mkdtempSync(join(tmpdir(), 'karen-foot-'));
+    const go = async (files) => {
+      files.forEach((f, i) => writeFileSync(join(app, `${i}.html`), f));
+      await run([...files.map((_, i) => join(app, `${i}.html`)), '--all', '--wait', '0', '--width', '1200', '--out', join(app, 'out')]);
+      return JSON.parse(readFileSync(join(app, 'out', 'report.json'), 'utf8')).notes.map((q) => q.rule);
+    };
+    const p = `<p>${long}</p>`;
+    assert.ok(!(await go([page(p), page(p), page('<p>Sign in</p>')])).includes('pages-disagree'));
+    assert.ok(!(await go([page(p), page(p), page(`<a href="/x"><p style="font-size:15px">${long}</p></a>`)])).includes('pages-disagree'));
+    assert.ok((await go([page(p), page(p), page(`<p style="font-size:15px">${long}</p>`)])).includes('pages-disagree'));
+    rmSync(app, { recursive: true, force: true });
   });
   test('--strict fails on something broken, and bad input exits 2', async () => {
     const file = join(dir, 's.html');
