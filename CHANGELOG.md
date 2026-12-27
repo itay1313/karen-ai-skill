@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-27)
 
 - Fixed a false "broken" note: a text that wraps next to another one is no longer called printed over it. Lines are compared with lines, not boxes with boxes.
 - Fixed a false note between pages: text in a footer, a menu, a card or a table is no longer taken for the body text.

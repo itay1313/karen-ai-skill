@@ -1,6 +1,6 @@
 {
   "name": "karen-ai-skill",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Pedantic visual QA for web pages and apps. She measured.",
   "type": "module",
   "bin": { "karen": "skills/karen/scripts/karen.mjs" },
