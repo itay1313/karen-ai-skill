@@ -1,0 +1,14 @@
+name: She should notice this too
+description: Suggest a new check.
+labels: [new rule]
+body:
+  - type: textarea
+    attributes:
+      label: What should she notice?
+      description: One thing that can be measured, such as "the last row has less space under it than the others".
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: When is it fine?
+      description: A case that looks similar and is done on purpose. This is what keeps her from crying wolf.
+    validations: { required: true }
