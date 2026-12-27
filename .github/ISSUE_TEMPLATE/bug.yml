@@ -1,0 +1,15 @@
+name: It doesn't run
+description: An error, a page that never loads, a browser she can't find.
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What you ran, and what it said
+      render: shell
+    validations: { required: true }
+  - type: input
+    attributes:
+      label: System
+      description: Operating system, Node version, browser.
+      placeholder: macOS 15, Node 22.12, Chrome 131
+    validations: { required: true }

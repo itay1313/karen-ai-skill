@@ -355,7 +355,9 @@
     const media1 = f.querySelector('svg,img');
     if ((e.fill || (e.l && e.r)) && !media1 && b.w < 420 && /BUTTON|^A$/.test(f.tagName)) {
       const L = u.l - b.l - e.l, R = b.r - e.r - u.r;
-      if (Math.abs(L - R) > 2.5) note('off-centre', 2, `${px(L)} on the left of the label, ${px(R)} on the right.`, `Make the side padding equal.`, f);
+      // Rows of a menu share one left (or right) edge. That is a list, not a crooked button.
+      const row = flat.some((q) => q !== u && !f.contains(q.el) && f.parentElement.contains(q.el) && q.t !== u.t && (Math.abs(q.l - u.l) < 1.5 || Math.abs(q.r - u.r) < 1.5));
+      if (Math.abs(L - R) > 2.5 && !row) note('off-centre', 2, `${px(L)} on the left of the label, ${px(R)} on the right.`, `Make the side padding equal.`, f);
     }
   }
   // An icon and the word beside it.

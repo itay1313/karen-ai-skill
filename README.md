@@ -1,30 +1,21 @@
+<div align="center">
+
 # Karen
 
-**Your AI says the page is done. Karen has six notes.**
+**Your AI says it's done. Karen has 18 notes.**
 
-Karen is a skill for Claude Code. She opens your page, or your whole app, in a real browser, measures it to the letter, and tells you what is off: the text that stands too close to the edge, the one gap that is 33 when the others are 28, the button label that sits 2.7px too low.
+A pedantic visual QA skill for Claude Code. She opens your app in a real browser,<br>measures it down to the letters, and tells you exactly what is off and how to fix it.
 
-She is annoying. She is also right, and she brings the fix.
+[![tests](https://github.com/itay1313/karen-ai-skill/actions/workflows/test.yml/badge.svg)](https://github.com/itay1313/karen-ai-skill/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/itay1313/karen-ai-skill?color=141413)](https://github.com/itay1313/karen-ai-skill/releases)
+[![license](https://img.shields.io/badge/license-MIT-141413)](LICENSE)
+[![dependencies](https://img.shields.io/badge/dependencies-0-141413)](package.json)
 
-![A landing page with Karen's six notes circled in red pen](docs/marked.png)
+[Install](#install) · [What she notices](#what-she-notices) · [Makeover](#makeover) · [CI](#in-ci-without-claude) · [Questions](#questions)
 
-```
-It could be beautiful. First, six notes.
+<a href="docs/karen.mp4"><img src="docs/karen.gif" alt="Karen circles what is wrong with a surf school's bookings screen, the makeover replaces it, and she has two more notes" width="100%"></a>
 
-2. It's not in the middle. I didn't measure. Fine, I measured.
-   22px above the letters, 16.6px below. The text sits 2.7px too low.
-   Fix: Move 2.7px of padding from the top to the bottom.
-
-3. I noticed. Everybody notices. Only I say it.
-   Gaps across the row: 28, 28, 33px. One of these is not like the others.
-   Fix: Use one gap for all of them (28px), set on the parent, not on the children.
-```
-
-And when there is nothing left:
-
-> Wow. This is really beautiful. I measured everything and there is nothing to fix. Give me a minute, I'll think of something.
-
-She will. When the mistakes run out she moves on to ideas, and says that they are ideas.
+</div>
 
 ## Install
 
@@ -35,24 +26,52 @@ In Claude Code:
 /plugin install karen@karen-ai-skill
 ```
 
-Then:
+She uses the Chrome, Edge or Chromium you already have, and Node 22 or later. There is nothing else to install.
+
+## Use
+
+| You type | She does |
+|---|---|
+| `/karen:karen http://localhost:3000` | gives the page six notes |
+| `/karen:karen review the whole app` | goes through up to 12 screens and compares them |
+| `/karen:karen fix` | fixes the notes in your code, then measures again |
+| `/karen:karen makeover` | redoes the whole screen, then measures that too |
+
+Or just say "ask Karen to look at this page". She answers in the language you talk to her in.
+
+## What you get
+
+At most six notes, each with a number, a place and a fix:
 
 ```
-/karen:karen http://localhost:3000
-/karen:karen fix
+1. Is this written in invisible ink?
+   Contrast 2.4:1 (#34b27b on #d1fae5). It needs 4.5:1. (3 places)
+   Fix: Darken the text or the ground until it reads.
+
+2. I noticed. Everybody notices. Only I say it.
+   Gaps down the list: 6, 11, 6, 6px. One of these is not like the others.
+   Fix: Use one gap for all of them (6px), set on the parent, not on the children.
+
+3. Emoji are for my group chat, not for your product.
+   7 emoji standing in for icons.
+   Fix: One icon family at one stroke weight, or no icons.
 ```
 
-Or just say "ask Karen to look at this page".
+And a report with every note marked in red pen, ready to send to whoever made the page. That may be you.
 
-There is nothing else to install. She uses the Chrome, Edge or Chromium you already have, and Node 22 or later.
+![The same screen with six problems circled and numbered in red](docs/marked.png)
 
-## Why not ask the AI to look at a screenshot?
+When nothing is left to fix, she says so. Then she gives you ideas, and says that they are ideas.
 
-A model looking at a screenshot guesses. It says "consider increasing the padding" about a page with perfect padding, and misses the gap that is 5px off. Karen splits the job:
+> Wow. This is really beautiful. I measured everything and there is nothing to fix. Give me a minute, I'll think of something.
 
-1. **The tape.** A script measures the live page. Distances go to the letters, from cap height to baseline, not to the invisible line box around them. That is how a label with "equal" padding still turns out to sit too low.
-2. **The eye.** Claude looks at the screenshots, throws out what was done on purpose, and adds what no tape can find: numbers that don't add up, a month missing from an average, one thing with three names.
-3. **The mouth.** At most six notes, each with a number, a place and a fix. If only three are real, you get three, and then what she would do if it were hers.
+## Why not just show the AI a screenshot?
+
+A model looking at a screenshot guesses. It suggests "more padding" on a page with perfect padding, and misses the gap that is 5px off. Karen splits the job:
+
+1. **The tape.** A script measures the live page. Distances go to the letters, from cap height to baseline, not to the invisible box around them. That is how a label with "equal" padding still turns out to sit too low.
+2. **The eye.** Claude looks at the screenshots, throws out what was done on purpose, and adds what no tape can find: numbers that don't add up, one thing with three names.
+3. **The mouth.** Six notes. If only three are real, you get three.
 
 ## What she notices
 
@@ -60,74 +79,82 @@ A model looking at a screenshot guesses. It says "consider increasing the paddin
 |---|---|
 | **Too close** | text against a box, a picture, the window's edge, or other text |
 | **Not in the middle** | labels in buttons and rows, icons beside words |
-| **Uneven** | gaps in a list, air above and below a section, the distance from a head to its text |
+| **Uneven** | gaps in a list, air above and below a section, the distance from a heading to its text |
 | **Almost** | almost aligned, almost the same height, almost the same grey, 15px beside 16px |
-| **Hard to read** | contrast, also over a photo, at its worst spot, tight lines, long lines, tiny text, one lonely word on the last line |
+| **Hard to read** | contrast, also over photos and gradients, tight lines, long lines, tiny text, one lonely word on the last line |
 | **Broken** | sideways scroll, cut letters, text over text, squashed pictures, Lorem |
 | **Nobody read it again** | links that go nowhere, last year's copyright, two kinds of quotation marks, a word written twice |
 | **Made by a machine** | violet gradients, gradient text, emoji as icons, everything centred |
+| **Screens that disagree** | a heading that is 48px on three screens and 44px on the fourth |
 
-She checks a desktop and a phone, and goes through the page with the keyboard. She reads right-to-left pages from the right, and measures Hebrew by Hebrew letters. She answers in the language you talk to her in.
+She checks a desktop and a phone, and goes through the page with the keyboard. She reads right-to-left pages from the right, and measures Hebrew by Hebrew letters.
 
-## A whole app
+## Makeover
 
-```
-/karen:karen review the whole app
-```
+Sometimes the notes are all fixed and the page is still ugly. A makeover asks what the screen is for, and builds that. Every feature, number and link stays.
 
-She goes through the screens, up to twelve in a run, and compares them. That is where the good ones are:
+| Before: 18 notes | After: none |
+|---|---|
+| ![A dashboard with a violet gradient, emoji icons and four equal cards](docs/before.png) | ![The same day drawn on the tide, with each lesson sitting on the water at its hour](docs/after.png) |
 
-```
-Did two different people make these pages? They should talk.
-   The main heading size is 48px on 3 screens and 44px on /about.
-```
+A surf school's day depends on the tide, so the day sits on the tide. Open [before](examples/surf/before.html) and [after](examples/surf/after.html) and compare the code. The school is made up, and the "before" was made bad on purpose.
 
-Claude opens the menus, the dialogs, the empty list and the form with errors, and she looks at those too.
+## In CI, without Claude
 
-## Fix, and look again
-
-`/karen:karen fix` finds the cause in your code (the token, the component, the parent's `gap`), changes it, and measures again:
-
-```
-Last time: 4 fixed, 2 not (3, 5). I noticed.
-```
-
-## Without Claude
-
-The tape works on its own, also in CI:
+The tape works on its own:
 
 ```bash
-git clone https://github.com/itay1313/karen-ai-skill
-node karen-ai-skill/skills/karen/scripts/karen.mjs http://localhost:3000 --strict
+npx --yes github:itay1313/karen-ai-skill http://localhost:3000 --strict
 ```
 
-`--strict` exits with 1 while something is broken. You get a `report.html` with every note marked in red pen, ready to send to whoever made the page. That may be you.
+`--strict` exits with 1 while something is broken. In GitHub Actions, once your app is running:
+
+```yaml
+- uses: actions/setup-node@v7
+  with: { node-version: 22 }
+- run: npx --yes github:itay1313/karen-ai-skill http://localhost:3000 --strict
+```
+
+<details>
+<summary><b>All options</b></summary>
 
 | Option | |
 |---|---|
+| `--all` | every note, not only six |
+| `--max 10` | another number of notes |
+| `--width 1440,768,390` | window widths |
 | `--crawl 8` | follow the site's own links |
-| `--click ".menu"` | press this first |
+| `--click ".menu"` | press this first. Can be repeated |
 | `--dark` | the dark colours |
 | `--cookie "session=..."` | a page behind a login |
-| `--width 1440,768,390` | window widths |
 | `--scope ".pricing"` | one part of the page |
-| `--all` | every note, not only six |
 | `--ignore tiny-text` | leave a rule out |
-| `--since old.json` | what was fixed since then |
+| `--since old.json` | what was fixed since that report |
+| `--wait 3000` | more time for a slow page |
+| `--out dir` | where the report goes |
+| `--json` | the report as JSON |
 | `data-karen-ignore` | on an element: keep her away from it |
 
-## When she is wrong
+</details>
 
-Then it's a bug, and she would hate that. Open an issue with the page and the note. Every rule in [the tests](test/karen.test.mjs) has a page that breaks it and a page that is close but fine. `npm test` runs them.
+## Questions
 
-This is version 0.1. The measuring has tests; the taste is new, and will get better with your issues.
+**Does she send my page anywhere?** The script doesn't. It opens the page in your own browser and writes the report to your disk. Inside Claude Code, Claude sees the screenshots, as it does with any file it reads.
 
-On her own the script sees a page as it loads. Give her `--click` for what is behind a button. She looks at web apps, not native ones.
+**Does she work on mobile apps?** On web apps at phone size, yes. Not on native ones.
+
+**She is wrong about something.** Then it's a bug, and she would hate that. [Tell us](https://github.com/itay1313/karen-ai-skill/issues/new/choose), with the page and the note.
+
+**Why "Karen"?** It's a joke about being picky. If your name is Karen, you have great taste.
+
+## Contributing
+
+New rules are welcome. Each one needs a page that breaks it and a page that is close but fine. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
 
 ## Fewer notes next time
 
-Karen finds the gap that is 33 after it's there. [Flash DSM](https://flashdsm.com/?utm_source=karen&utm_medium=readme) gives your agent the design system before it writes the page, so there are real tokens to use instead of a guess. Same maker as Karen. She works fine without it, and she doesn't send your pages anywhere.
+Karen finds the odd gap after it's there. [Flash DSM](https://flashdsm.com/?utm_source=karen&utm_medium=readme) gives your agent the design system before it writes the page. Same maker as Karen, and she works fine without it.
 
 ## License
 
-MIT. The name is a joke about being picky. If your name is Karen, you have great taste.
+[MIT](LICENSE) © Itay Haephrati

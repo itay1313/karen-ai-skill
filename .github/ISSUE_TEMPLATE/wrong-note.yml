@@ -1,0 +1,25 @@
+name: Karen is wrong
+description: She gave a note that is false, or missed something she should have seen.
+labels: [wrong note]
+body:
+  - type: dropdown
+    attributes:
+      label: What happened?
+      options:
+        - A false note
+        - She missed something
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: The note
+      description: Paste it as she wrote it, with the numbers. If she missed something, say what it was.
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: The page
+      description: A link, or a few lines of HTML that show it. The smaller, the faster it gets fixed.
+    validations: { required: true }
+  - type: input
+    attributes:
+      label: Window width
+      placeholder: "1440"

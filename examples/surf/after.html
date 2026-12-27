@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidewell: today</title>
+<!-- The same screen after Karen's makeover. Same lessons, same numbers, same links. -->
+<style>
+  @font-face { font-family: Schibsted; src: url(fonts/SchibstedGrotesk.ttf); font-weight: 400 900; }
+  :root { --sky: #cfe8ee; --sea: #0a4b5e; --ink: #06252f; --soft: #34565f; --foam: #d5eef4; --flag: #ffd21f; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 15px/1.4 Schibsted, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--sky); min-height: 100vh; display: flex; flex-direction: column; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible, input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  header { display: flex; align-items: center; gap: 40px; padding: 20px 40px; }
+  .logo { font-size: 24px; font-weight: 800; letter-spacing: -.6px; }
+  nav { display: flex; gap: 28px; margin-right: auto; }
+  nav a { padding: 10px 0; }
+  nav .on { font-weight: 700; box-shadow: inset 0 -3px var(--ink); }
+  .tools { display: flex; gap: 12px; }
+  .search { width: 200px; height: 44px; border: 1.5px solid var(--ink); border-radius: 8px; background: none; font: inherit; color: inherit; padding: 0 14px; }
+  .search::placeholder { color: var(--soft); opacity: 1; }
+  .btn { height: 44px; display: flex; align-items: center; padding: 0 20px; border-radius: 8px; background: var(--flag); font-weight: 700; white-space: nowrap; }
+  .day { display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; padding: 24px 40px 0; }
+  h1 { font-size: 72px; line-height: 1; font-weight: 800; letter-spacing: -3px; margin-left: -3px; }
+  dl { display: flex; gap: 36px; }
+  dl div { display: flex; flex-direction: column-reverse; }
+  dd { font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -1px; }
+  dt { color: var(--soft); margin-top: 6px; }
+  .sea { position: relative; flex: 1; min-height: 690px; }
+  .sea svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 690px; }
+  .sea svg line { stroke: #fff; stroke-opacity: .14; vector-effect: non-scaling-stroke; }
+  .wind span { position: absolute; top: 40px; }
+  .wind b { font-weight: 700; }
+  .lessons { list-style: none; }
+  .lessons li { position: absolute; left: var(--x); width: var(--w); min-width: 112px; bottom: var(--y); padding: 0 3px; }
+  .lessons a { display: flex; flex-direction: column; background: #fff; border-radius: 8px; padding: 12px 10px 12px 12px; }
+  .lessons .now a { background: var(--flag); }
+  time { white-space: nowrap; letter-spacing: -.3px; }
+  strong { font-size: 20px; line-height: 1.25; font-weight: 800; letter-spacing: -.5px; }
+  .seats { display: flex; gap: 3px; margin: 14px 0 4px; }
+  .seats i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+  .seats .free { background: none; box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .sum { font-weight: 700; }
+  .tide, .hours { color: var(--foam); }
+  .tide span { position: absolute; white-space: nowrap; }
+  .tide b { color: #fff; font-size: 20px; line-height: 1.25; display: block; }
+  .hours span { position: absolute; bottom: 24px; transform: translateX(-50%); }
+  .clock { position: absolute; left: 34.62%; bottom: 24px; transform: translateX(-50%); color: var(--flag); font-weight: 700; white-space: nowrap; }
+  .clock::before { content: ""; position: absolute; left: 50%; bottom: 32px; height: 321px; border-left: 2px solid var(--flag); }
+  @media (max-width: 1240px) { .search { width: 140px; } header { gap: 28px; } nav { gap: 22px; } }
+  @media (max-width: 1100px) {
+    header { flex-wrap: wrap; gap: 12px 16px; padding: 16px 20px; }
+    .logo { padding: 5px 0; margin-right: auto; }
+    .tools { display: contents; }
+    .search { order: 2; width: 100%; }
+    nav { order: 3; width: 100%; flex-wrap: wrap; gap: 0 24px; margin: 0; }
+    .day { display: block; padding: 20px 20px 0; }
+    h1 { font-size: 48px; letter-spacing: -2px; margin-left: -1px; }
+    dl { margin-top: 20px; gap: 20px; justify-content: space-between; }
+    dd { font-size: 24px; }
+    .sea { min-height: 0; padding: 208px 20px 32px; background: linear-gradient(var(--sky) 190px, var(--sea) 0); }
+    .sea svg { top: 92px; bottom: auto; height: 150px; }
+    .sea svg line, .hours, .clock { display: none; }
+    .wind span { position: static; display: block; }
+    .wind { position: absolute; top: 24px; left: 20px; }
+    .wind span + span { margin-top: 4px; }
+    .tide { position: relative; display: flex; justify-content: space-between; margin-bottom: 20px; }
+    .tide span { position: static; transform: none !important; text-align: left !important; }
+    .lessons li { position: relative; left: 0; bottom: 0; width: auto; padding: 0; }
+    .lessons li + li { margin-top: 8px; }
+    .lessons a { display: grid; grid-template-columns: 1fr auto; padding: 16px; column-gap: 16px; }
+    .lessons time, .lessons strong, .lessons strong + span { grid-column: 1; }
+    .lessons .seats { grid-column: 2; grid-row: 1; margin: 7px 0 0; justify-content: flex-end; }
+    .lessons .seats + span { grid-column: 2; grid-row: 2; text-align: right; align-self: center; }
+    .lessons .sum { grid-column: 2; grid-row: 3; text-align: right; }
+    .lessons .sum + span { grid-column: 1; grid-row: 4; }
+  }
+</style>
+<header>
+  <a class="logo" href="/today">Tidewell</a>
+  <nav><a class="on" href="/today">Today</a><a href="/lessons">Lessons</a><a href="/students">Students</a><a href="/coaches">Coaches</a><a href="/payments">Payments</a><a href="/settings">Settings</a></nav>
+  <span class="who">Dana</span>
+  <div class="tools"><input class="search" placeholder="Search" aria-label="Search"><a class="btn" href="/new">New booking</a></div>
+</header>
+<section class="day">
+  <h1>Friday 26 June</h1>
+  <dl><div><dt>lessons</dt><dd>5</dd></div><div><dt>surfers</dt><dd>24</dd></div><div><dt>booked</dt><dd>$1,495</dd></div><div><dt>open deposits</dt><dd>3</dd></div></dl>
+</section>
+<main class="sea">
+  <svg viewBox="0 0 1000 690" preserveAspectRatio="none" aria-hidden="true"><path fill="#0a4b5e" d="M0,690 L0.0,498.4 11.1,498.8 22.2,498.6 33.3,497.7 44.4,496.3 55.6,494.2 66.7,491.5 77.8,488.3 88.9,484.5 100.0,480.1 111.1,475.2 122.2,469.8 133.3,463.9 144.4,457.6 155.6,450.9 166.7,443.8 177.8,436.4 188.9,428.6 200.0,420.7 211.1,412.5 222.2,404.1 233.3,395.6 244.4,387.1 255.6,378.5 266.7,369.9 277.8,361.4 288.9,352.9 300.0,344.6 311.1,336.5 322.2,328.7 333.3,321.1 344.4,313.8 355.6,306.8 366.7,300.3 377.8,294.1 388.9,288.5 400.0,283.3 411.1,278.6 422.2,274.5 433.3,270.9 444.4,267.9 455.6,265.4 466.7,263.6 477.8,262.4 488.9,261.9 500.0,261.9 511.1,262.5 522.2,263.7 533.3,265.5 544.4,267.9 555.6,270.7 566.7,274.2 577.8,278.1 588.9,282.6 600.0,287.5 611.1,292.8 622.2,298.6 633.3,304.8 644.4,311.3 655.6,318.2 666.7,325.3 677.8,332.7 688.9,340.3 700.0,348.0 711.1,355.9 722.2,363.9 733.3,371.9 744.4,380.0 755.6,387.9 766.7,395.8 777.8,403.6 788.9,411.2 800.0,418.7 811.1,425.8 822.2,432.7 833.3,439.3 844.4,445.5 855.6,451.3 866.7,456.7 877.8,461.7 888.9,466.2 900.0,470.2 911.1,473.7 922.2,476.6 933.3,479.0 944.4,480.9 955.6,482.2 966.7,482.9 977.8,483.0 988.9,482.5 1000.0,481.6 L1000,690Z"/><clipPath id="water"><path d="M0,690 L0.0,498.4 11.1,498.8 22.2,498.6 33.3,497.7 44.4,496.3 55.6,494.2 66.7,491.5 77.8,488.3 88.9,484.5 100.0,480.1 111.1,475.2 122.2,469.8 133.3,463.9 144.4,457.6 155.6,450.9 166.7,443.8 177.8,436.4 188.9,428.6 200.0,420.7 211.1,412.5 222.2,404.1 233.3,395.6 244.4,387.1 255.6,378.5 266.7,369.9 277.8,361.4 288.9,352.9 300.0,344.6 311.1,336.5 322.2,328.7 333.3,321.1 344.4,313.8 355.6,306.8 366.7,300.3 377.8,294.1 388.9,288.5 400.0,283.3 411.1,278.6 422.2,274.5 433.3,270.9 444.4,267.9 455.6,265.4 466.7,263.6 477.8,262.4 488.9,261.9 500.0,261.9 511.1,262.5 522.2,263.7 533.3,265.5 544.4,267.9 555.6,270.7 566.7,274.2 577.8,278.1 588.9,282.6 600.0,287.5 611.1,292.8 622.2,298.6 633.3,304.8 644.4,311.3 655.6,318.2 666.7,325.3 677.8,332.7 688.9,340.3 700.0,348.0 711.1,355.9 722.2,363.9 733.3,371.9 744.4,380.0 755.6,387.9 766.7,395.8 777.8,403.6 788.9,411.2 800.0,418.7 811.1,425.8 822.2,432.7 833.3,439.3 844.4,445.5 855.6,451.3 866.7,456.7 877.8,461.7 888.9,466.2 900.0,470.2 911.1,473.7 922.2,476.6 933.3,479.0 944.4,480.9 955.6,482.2 966.7,482.9 977.8,483.0 988.9,482.5 1000.0,481.6 L1000,690Z"/></clipPath><g clip-path="url(#water)"><line x1="0" x2="1000" y1="483" y2="483"/><line x1="0" x2="1000" y1="404" y2="404"/><line x1="0" x2="1000" y1="325" y2="325"/></g></svg>
+  <div class="wind"><span style="left:40px"><b>8 kn offshore</b> until 13:00</span><span style="left:56.41%"><b>14 kn onshore</b> from 13:00</span></div>
+  <div class="tide"><span style="left:40px;bottom:72px"><b>Low 0.4 m</b>05:50</span><span style="left:49.36%;bottom:344px;transform:translateX(-50%);text-align:center"><b>High 1.9 m</b>12:05</span><span style="right:40px;bottom:72px;text-align:right"><b>Low 0.5 m</b>18:20</span></div>
+  <ol class="lessons">
+    <li style="--x:17.95%;--w:11.54%;--y:356px"><a href="/lessons/0800">
+      <time>08:00–09:30</time><strong>First wave</strong><span>Noa</span>
+      <span class="seats" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>6 of 6</span><span class="sum">$390</span><span>All paid</span></a></li>
+    <li class="now" style="--x:29.49%;--w:7.69%;--y:407px"><a href="/lessons/0930">
+      <time>09:30–10:30</time><strong>Kids</strong><span>Marco</span>
+      <span class="seats" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>8 of 8</span><span class="sum">$360</span><span>All paid</span></a></li>
+    <li style="--x:41.03%;--w:7.69%;--y:442px"><a href="/lessons/1100">
+      <time>11:00–12:00</time><strong>Private</strong><span>Lena</span>
+      <span class="seats" aria-hidden="true"><i></i></span><span>1 of 1</span><span class="sum">$110</span><span>All paid</span></a></li>
+    <li style="--x:60.26%;--w:11.54%;--y:415px"><a href="/lessons/1330">
+      <time>13:30–15:00</time><strong>First wave</strong><span>Noa</span>
+      <span class="seats" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="free"></i><i class="free"></i></span><span>4 of 6</span><span class="sum">$260</span><span><b>1 deposit open</b></span></a></li>
+    <li style="--x:75.64%;--w:11.54%;--y:315px"><a href="/lessons/1530">
+      <time>15:30–17:00</time><strong>Green waves</strong><span>Marco</span>
+      <span class="seats" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i class="free"></i></span><span>5 of 6</span><span class="sum">$375</span><span><b>2 deposits open</b></span></a></li>
+  </ol>
+  <div class="hours" aria-hidden="true"><span style="left:17.95%">08:00</span><span style="left:48.72%">12:00</span><span style="left:64.10%">14:00</span><span style="left:79.49%">16:00</span><span style="left:94.87%">18:00</span></div>
+  <p class="clock">Now 10:10</p>
+</main>
+</html>

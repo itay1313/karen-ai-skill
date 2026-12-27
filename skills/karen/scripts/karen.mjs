@@ -211,7 +211,7 @@ const SAYS = {
   'too-many-sizes': 'How many text sizes does one page need?',
   'tiny-text': 'I shouldn\'t need my other glasses for this.',
   'twin-colours': 'These are the same colour. Except they aren\'t.',
-  'contrast-on-picture': 'Lovely photo. There is text on it, apparently.',
+  'contrast-on-picture': 'There is text on this, apparently. I had to look for it.',
   contrast: 'Is this written in invisible ink?',
   'tight-lines': 'The lines are sitting on each other\'s shoulders.',
   'long-lines': 'By the end of the line I forgot how it began.',
@@ -360,7 +360,7 @@ async function overPictures(browser, page, list, width) {
     const k = r.result.value[i];
     return k >= t.need - 0.1 ? [] : [{
       rule: 'contrast-on-picture', sev: k < t.need * 0.5 ? 3 : 2, rect: t.rect, count: 1, kind: t.kind, where: [{ selector: t.selector, text: t.text }],
-      fact: `Over the picture the contrast falls to ${k.toFixed(1)}:1 at its worst spot. It needs ${t.need}:1.`, fix: 'Put a darker (or lighter) layer behind the words, or move them to a calm part of the picture.',
+      fact: `Over what is behind it the contrast falls to ${k.toFixed(1)}:1 at its worst spot. It needs ${t.need}:1.`, fix: 'Put a darker (or lighter) layer behind the words, or move them to a calm spot.',
     }];
   });
 }
