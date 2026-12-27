@@ -1,6 +1,6 @@
 name: She should notice this too
 description: Suggest a new check.
-labels: [new rule]
+labels: [enhancement]
 body:
   - type: textarea
     attributes:

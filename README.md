@@ -7,7 +7,7 @@
 A pedantic visual QA skill for Claude Code. She opens your app in a real browser,<br>measures it down to the letters, and tells you exactly what is off and how to fix it.
 
 [![tests](https://github.com/itay1313/karen-ai-skill/actions/workflows/test.yml/badge.svg)](https://github.com/itay1313/karen-ai-skill/actions/workflows/test.yml)
-[![release](https://img.shields.io/github/v/release/itay1313/karen-ai-skill?color=141413)](https://github.com/itay1313/karen-ai-skill/releases)
+[![version](https://img.shields.io/github/package-json/v/itay1313/karen-ai-skill?color=141413&label=version)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-141413)](LICENSE)
 [![dependencies](https://img.shields.io/badge/dependencies-0-141413)](package.json)
 

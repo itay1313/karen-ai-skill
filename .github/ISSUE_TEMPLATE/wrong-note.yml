@@ -1,6 +1,6 @@
 name: Karen is wrong
 description: She gave a note that is false, or missed something she should have seen.
-labels: [wrong note]
+labels: [bug]
 body:
   - type: dropdown
     attributes:
